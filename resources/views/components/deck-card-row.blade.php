@@ -1,7 +1,8 @@
 {{-- resources/views/components/deck-card-row.blade.php --}}
+{{-- Slot predefinito: badge a destra. Slot "actions" (facoltativo): riga di pulsanti a tutta larghezza sotto la carta --}}
 @props(['card', 'quantity'])
 <li
-    {{ $attributes->merge(['class' => 'flex items-center justify-between gap-3 py-2 text-sm text-gray-800 dark:text-gray-100']) }}>
+    {{ $attributes->merge(['class' => 'flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2 text-sm text-gray-800 dark:text-gray-100']) }}>
     <a href="{{ route('cards.show', [$card->expansion, $card->number]) }}"
         class="flex min-w-0 flex-1 items-center gap-3 hover:underline">
         @if ($card->front_art_path)
@@ -15,4 +16,7 @@
         <span class="w-10 text-right font-semibold">×{{ $quantity }}</span>
         {{ $slot }}
     </span>
+    @isset($actions)
+        <div class="w-full">{{ $actions }}</div>
+    @endisset
 </li>

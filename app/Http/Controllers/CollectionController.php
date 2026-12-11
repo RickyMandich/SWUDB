@@ -7,6 +7,7 @@ use App\Models\CollectionCard;
 use App\Services\CardSearch;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class CollectionController extends Controller
@@ -41,5 +42,31 @@ class CollectionController extends Controller
         }
 
         return response()->json(['status' => 'ok']);
+    }
+
+    /**
+     * Adds copies to the collection (sums to the current quantity, it does not replace it): used from the deck gap page
+     * Aggiunge copie alla collezione (si somma alla quantità attuale, non la sostituisce): usato dalla pagina delle carte mancanti
+     */
+    public function add(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'card_id' => ['required', 'exists:cards,id'],
+            'quantity' => ['nullable', 'integer', 'min:1', 'max:65535'],
+        ]);
+
+        $quantity = (int) ($validated['quantity'] ?? 1);
+        $key = ['user_id' => $request->user()->id, 'card_id' => $validated['card_id']];
+
+        $total = DB::transaction(function () use ($key, $quantity) {
+            $row = CollectionCard::where($key)->lockForUpdate()->first();
+            $total = min(65535, ($row?->quantity ?? 0) + $quantity); // la colonna è unsignedSmallInteger
+
+            CollectionCard::updateOrCreate($key, ['quantity' => $total]);
+
+            return $total;
+        });
+
+        return response()->json(['status' => 'ok', 'card_id' => $validated['card_id'], 'quantity' => $total]);
     }
 }

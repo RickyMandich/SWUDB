@@ -13,7 +13,44 @@ env:
   IMAGE: ghcr.io/rickymandich/swudb
 
 jobs:
+  # La suite Pest gira sul runner (l'immagine Docker ha solo le dipendenze di produzione).
+  # Se fallisce, build e deploy non partono: su ghcr.io e sulla VM resta la versione precedente.
+  test:
+    runs-on: ubuntu-latest
+    env:
+      LOG_CHANNEL: 'null'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, bcmath, xml, gd, zip, pdo_sqlite, sqlite3
+          coverage: none
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: ramsey/composer-install@v3
+
+      - name: Preparazione .env
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      # le viste includono @vite: senza public/build/manifest.json ogni pagina darebbe errore
+      - name: Build asset frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Test
+        run: composer test
+
   build:
+    needs: test
     runs-on: ubuntu-latest
     permissions:
       contents: read

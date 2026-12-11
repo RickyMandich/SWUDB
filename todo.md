@@ -387,10 +387,45 @@
 - [x] Rilanciare la suite sul computer di sviluppo (in cloud, 2026-12-11: 192 passati, 1 saltato, 579 asserzioni)
 - [x] Commit e push della correzione alla curva dei costi e dei documenti
 
+## 19 — Test nella pipeline `implementationPlan-19-ciTestNellaPipeline.md` (Step 1, 2 e 4 applicati; resta da provare su GitHub)
+- [x] Step 1 Job `test` in `.github/workflows/deploy-unlimiteddb.yml` (PHP 8.2, Node 20, `.env` da `.env.example` con `key:generate`, `npm ci && npm run build` per il manifest di Vite, `composer test` con `LOG_CHANNEL=null`; nessun segreto)
+- [x] Step 2 `build` con `needs: test` (`deploy` resta `needs: build`)
+- [ ] Step 3 Verifica su GitHub (dopo il prossimo push su `new`): suite verde → `test`, `build`, `deploy` in ordine; poi un push di prova con un test rotto di proposito (poi annullato): `build` e `deploy` "skipped", `docker manifest inspect ghcr.io/rickymandich/swudb:new` con lo stesso digest di prima. Annotare nel README i tempi del job `test`
+- [x] Step 4 README (sezioni "Deploy" con i tre job e il perché dei test sul runner, e "Test")
+- [ ] Rinominare in `implementationPlan-V-19-ciTestNellaPipeline.md` dopo lo Step 3
+
+## 20 — Acquisti dalla pagina delle carte mancanti ✅ `implementationPlan-V-20-acquistiDaMazzo.md` (chiuso il 2026-12-11)
+- [x] Step 1 `CollectionController::add` e rotta `POST /collezione/aggiungi` (`collection.add`): somma, tetto a 65535, transazione
+- [x] Step 2 `DeckController::gap` passa `$variants` (varianti per carta originale)
+- [x] Step 3 Componente `<x-gap-actions>` ("Comprata +1" con menu delle varianti) e script di `decks/gap.blade.php` (`fetch` e ricarica con scorrimento ricordato)
+- [x] Step 4 Test in `CollectionTest` (somma, tetto, utenti separati, ospiti, quantità non valida, carta sconosciuta) e `DeckGapTest` (varianti nel menu, una variante comprata copre la mancanza, nessun pulsante dove non serve)
+- [x] Step 5 README e `todo.md` (2026-12-11)
+- [x] Suite rilanciata da host il 2026-12-11 (`test.log`): 260 passati, 1 saltato, 784 asserzioni, nessun fallito; piano rinominato in `implementationPlan-V-20-acquistiDaMazzo.md`
+
+## 21 — Proxy ✅ `implementationPlan-V-21-proxyMazzi.md` (chiuso il 2026-12-11)
+- [x] Step 1 Migration `2026_12_11_100000_create_proxy_cards_table`, modello `ProxyCard` e `User::proxyCards()` (la relazione mancava: aggiunta il 2026-12-11)
+- [x] Step 2 `DeckGapCalculator` con le fonti vere → proxy (poi prestiti) e la chiave `proxy`
+- [x] Step 3 `ProxyController::adjust` e rotta `PATCH /proxy` (`proxy.adjust`)
+- [x] Step 4 `DeckController::gap`: `proxy` nelle quantità e nel riepilogo
+- [x] Step 5 Vista: pulsante "Proxy +1" in `gap-actions`, tessera "Proxy", sezione "Coperte da proxy" con "−1 proxy"
+- [x] Step 6 Test: `tests/Feature/Proxy/ProxyTest.php` e i casi sulle proxy in `DeckGapCalculatorTest`
+- [x] Step 7 README (database, rotte, carte mancanti) e `todo.md` (2026-12-11)
+- [x] Suite rilanciata da host il 2026-12-11: 260 passati, 1 saltato, nessun fallito; piano rinominato in `implementationPlan-V-21-proxyMazzi.md`
+
+## 22 — Prestiti di carte ✅ `implementationPlan-V-22-prestitiCarte.md` (chiuso il 2026-12-11)
+- [x] Step 1 Migration `2026_12_11_100100_create_card_loans_table`, modello `CardLoan`, `User::cardLoans()` (aggiunta il 2026-12-11)
+- [x] Step 2 `DeckGapCalculator` con la terza fonte (prestiti) e la chiave `loaned`
+- [x] Step 3 `CardLoanController` (`store`, `destroy`) e rotte `POST /prestiti`, `DELETE /prestiti/{loan}`
+- [x] Step 4 `DeckController::gap`: `loaned`, righe di prestito (`$loanLines`) e nomi suggeriti (`$lenderNames`)
+- [x] Step 5 Vista (2026-12-11): pulsante "Prestito" in `gap-actions` con riquadro nome/copie nel flusso della riga (non assoluto, per non uscire dallo schermo del telefono), `<datalist id="lender-names">` unico per la pagina, tessera "Prestiti" (griglia a 6 colonne), sezione "Coperte da prestiti" con righe `nome ×copie` e "Restituita", script `data-gap-loan` e `data-gap-return`
+- [x] Step 6 Test (2026-12-11): `tests/Feature/Loans/CardLoanTest.php`, casi sui prestiti in `DeckGapCalculatorTest` e `DeckGapTest`, helper `makeLoan()` in `tests/Pest.php`
+- [x] Step 7 README e `todo.md` (2026-12-11)
+- [x] Suite rilanciata da host il 2026-12-11: 260 passati, 1 saltato, nessun fallito; piano rinominato in `implementationPlan-V-22-prestitiCarte.md`
+- Fuori piano (da decidere): pulsante "restituisci tutto a {nome}"
+
 ## Backlog (non pianificato in dettaglio)
 - Condivisione social dei mazzi
 - Tag personalizzati per i mazzi (Aggro/Control/Budget/Meta)
-- Modalità offline/PWA
 - Wishlist carte desiderate
 - Deck-building guidato per principianti
 - Statistica probabilità ipergeometrica nelle statistiche mazzo

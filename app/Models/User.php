@@ -6,6 +6,7 @@ namespace App\Models;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Spatie\Permission\Traits\HasRoles;
@@ -48,5 +49,23 @@ class User extends Authenticatable implements MustVerifyEmail
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    /**
+     * Proxies owned by the user (one row per original card)
+     * Proxy possedute dall'utente (una riga per carta originale)
+     */
+    public function proxyCards(): HasMany
+    {
+        return $this->hasMany(ProxyCard::class);
+    }
+
+    /**
+     * Copies the user holds on loan from other players (one row per card and lender)
+     * Copie che l'utente ha in prestito da altri giocatori (una riga per carta e per chi presta)
+     */
+    public function cardLoans(): HasMany
+    {
+        return $this->hasMany(CardLoan::class);
     }
 }

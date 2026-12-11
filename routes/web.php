@@ -4,10 +4,12 @@ use App\Http\Controllers\Admin\ExpansionController;
 use App\Http\Controllers\Admin\SystemErrorController;
 use App\Http\Controllers\Admin\UserManagementController;
 use App\Http\Controllers\CardController;
+use App\Http\Controllers\CardLoanController;
 use App\Http\Controllers\CollectionController;
 use App\Http\Controllers\DeckController;
 use App\Http\Controllers\DeckImportController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ProxyController;
 use App\Http\Controllers\TelegramController;
 use App\Mail\AdminScanReportEmail;
 use App\Mail\NewCardsEmail;
@@ -115,6 +117,10 @@ Route::get('/mazzo/{username}/{deckname}/{version?}', [DeckController::class, 's
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/collezione', [CollectionController::class, 'index'])->name('collection.index');
     Route::patch('/collezione', [CollectionController::class, 'update'])->name('collection.update');
+    Route::post('/collezione/aggiungi', [CollectionController::class, 'add'])->name('collection.add');
+    Route::patch('/proxy', [ProxyController::class, 'adjust'])->name('proxy.adjust');
+    Route::post('/prestiti', [CardLoanController::class, 'store'])->name('loans.store');
+    Route::delete('/prestiti/{loan}', [CardLoanController::class, 'destroy'])->name('loans.destroy');
     Route::get('/mazzo/{username}/{deckname}/delta/{version?}', [DeckController::class, 'gap'])
         ->whereNumber('version')->name('decks.gap');
 });

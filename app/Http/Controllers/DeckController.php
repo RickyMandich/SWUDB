@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\DeckFormat;
 use App\Models\Card;
+use App\Models\CardLoan;
 use App\Models\Deck;
 use App\Models\User;
 use App\Services\CardSearch;
@@ -504,18 +505,28 @@ class DeckController extends Controller
         $summary = [
             'needed' => (int) $deck->cards->sum('pivot.quantity'),
             'present' => array_sum($gap['present']),
+            'proxy' => array_sum($gap['proxy']),
+            'loaned' => array_sum($gap['loaned']),
             'reserved' => array_sum($gap['reservedElsewhere']),
             'missing' => array_sum($gap['missing']),
         ];
 
         $quantities = $mode === 'presenti'
-            ? ['present' => $gap['present']]
+            ? ['present' => $gap['present'], 'proxy' => $gap['proxy'], 'loaned' => $gap['loaned']]
             : ['missing' => $gap['missing'], 'reserved' => $gap['reservedElsewhere']];
 
         // una sola query; `get()` applica l'ordinamento di default di CardBuilder (Leader, Base, aspetti, tipo, costo...) e `keyBy` lo conserva
         $cards = Card::whereIn('id', collect($quantities)->flatMap(fn ($q) => array_keys($q))->unique()->values())
             ->get()->keyBy('id');
 
-        return view('decks.gap', compact('deck', 'mode', 'quantities', 'cards', 'summary'));
+        // varianti acquistabili di ogni carta mostrata (menu del pulsante "Comprata"), per carta originale
+        $variants = Card::whereIn('original_card_id', $cards->keys())->orderBy('expansion')->orderBy('variant_type')->get()->groupBy('original_card_id');
+
+        // prestiti dell'utente: righe per carta (sezione "Coperte da prestiti") e nomi già usati (suggerimenti del campo nome)
+        $loanLines = CardLoan::where('user_id', $request->user()->id)->whereIn('card_id', $cards->keys())
+            ->orderBy('lender_name')->get()->groupBy('card_id');
+        $lenderNames = CardLoan::where('user_id', $request->user()->id)->distinct()->orderBy('lender_name')->pluck('lender_name');
+
+        return view('decks.gap', compact('deck', 'mode', 'quantities', 'cards', 'summary', 'variants', 'loanLines', 'lenderNames'));
     }
 }

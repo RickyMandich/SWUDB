@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Card;
+use App\Models\CardLoan;
 use App\Models\Deck;
 use App\Models\Expansion;
 use App\Models\User;
@@ -89,4 +90,13 @@ function makeDeck(User $user, array $cards = [], array $attributes = []): Deck
     }
 
     return $deck;
+}
+
+/**
+ * Records a loan: copies of an original card the user holds on loan from a lender (free-text name)
+ * Registra un prestito: copie di una carta originale che l'utente ha in prestito da qualcuno (nome libero)
+ */
+function makeLoan(User $user, Card $card, string $lender = 'Luca', int $quantity = 1): CardLoan
+{
+    return CardLoan::create(['user_id' => $user->id, 'card_id' => $card->id, 'lender_name' => $lender, 'quantity' => $quantity]);
 }

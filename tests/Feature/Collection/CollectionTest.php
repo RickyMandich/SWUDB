@@ -68,3 +68,67 @@ test('the collection lists the variants and counts them apart', function () {
     expect($cards->total())->toBe(2)
         ->and(CollectionCard::sole()->card_id)->toBe($variant->id);
 });
+
+// ---------------------------------------------------------------- aggiunta (piano 20)
+
+function addCopies(User $user, string $cardId, mixed ...$quantity)
+{
+    return test()->actingAs($user)->postJson(route('collection.add'), ['card_id' => $cardId] + ($quantity ? ['quantity' => $quantity[0]] : []));
+}
+
+test('guests cannot add copies', function () {
+    $this->postJson(route('collection.add'), ['card_id' => makeCard()->id])->assertUnauthorized();
+
+    expect(CollectionCard::count())->toBe(0);
+});
+
+test('adding sums to the current quantity instead of replacing it', function () {
+    $user = User::factory()->create();
+    $card = makeCard();
+
+    addCopies($user, $card->id)->assertOk()->assertJson(['status' => 'ok', 'card_id' => $card->id, 'quantity' => 1]);
+    addCopies($user, $card->id, 2)->assertOk()->assertJson(['quantity' => 3]);
+
+    expect(CollectionCard::sole()->quantity)->toEqual(3);
+});
+
+test('adding stops at the maximum of the column', function () {
+    $user = User::factory()->create();
+    $card = makeCard();
+
+    addCopies($user, $card->id, 65535)->assertOk();
+    addCopies($user, $card->id, 5)->assertOk()->assertJson(['quantity' => 65535]);
+
+    expect(CollectionCard::sole()->quantity)->toEqual(65535);
+});
+
+test('invalid quantities and unknown cards are refused when adding', function (mixed $quantity) {
+    addCopies(User::factory()->create(), makeCard()->id, $quantity)->assertUnprocessable();
+
+    expect(CollectionCard::count())->toBe(0);
+})->with([0, -1, 65536, 'tre', 1.5]);
+
+test('an unknown card is refused when adding', function () {
+    addCopies(User::factory()->create(), 'XXX999')->assertUnprocessable();
+});
+
+test('adding changes only the copies of the logged user', function () {
+    [$alice, $bob] = User::factory()->count(2)->create();
+    $card = makeCard();
+
+    addCopies($alice, $card->id, 2);
+    addCopies($bob, $card->id);
+
+    expect(CollectionCard::where('user_id', $alice->id)->sole()->quantity)->toEqual(2)
+        ->and(CollectionCard::where('user_id', $bob->id)->sole()->quantity)->toEqual(1);
+});
+
+test('a variant is added on its own line', function () {
+    $user = User::factory()->create();
+    $original = makeCard();
+    $variant = makeCard(['original_card_id' => $original->id, 'variant_type' => 'Hyperspace']);
+
+    addCopies($user, $variant->id)->assertOk();
+
+    expect(CollectionCard::sole()->card_id)->toBe($variant->id);
+});
