@@ -170,13 +170,13 @@
   - [x] 7.6.6bis.5 `beforeunload` in `deckEditor` (`snapshot()`, `dirty`, `init()`, `submitting` da `@submit` sul form di salvataggio) e indicatore "Modifiche non salvate"
   - [x] 7.6.6bis.6 Verifica (filtri nell'editor, più di 30 risultati, Azzera, avviso su chiusura/link, nessun avviso dopo il salvataggio): piano 18, Step 3, 2026-12-10
 - [x] 7.6.6ter Bug da verificare (rilevato rileggendo il codice il 2026-10-19): `DeckController::searchCards` usa `Card::with('aspect')`, ma `Card` ha solo la relazione `aspects()`; con almeno un risultato l'eager load dovrebbe lanciare un'eccezione (relazione inesistente) e i test 'card search paginates by 30...' e 'card search applies the catalogue filters' di `DeckPagesTest` dovrebbero fallire. Correzione: `Card::with('aspects')` (serve anche per `aspect_order_key`). Risolto, non era più un bug: `DeckController::searchCards` usa già `Card::with('aspects')` (riletto il 2026-10-26) e i test di `DeckPagesTest` passano tutti
-- [ ] 7.7 (applicato, resta solo 7.7.0bis) Export/Import mazzi (formati ripresi dalla vecchia SWUDB: JSON ufficiale `{ESP}_{numero}`, TXT a sezioni, link swudb.com)
+- [x] 7.7 (chiuso il 2026-12-11) Export/Import mazzi (formati ripresi dalla vecchia SWUDB: JSON ufficiale `{ESP}_{numero}`, TXT a sezioni, link swudb.com)
   - [x] 7.7.1 `DeckExporter` (`toText`, `toJson`)
   - [x] 7.7.2 `DeckImporter` (`fromContent` JSON/TXT, `fromUrl`; fail-soft con `notFound`, sideboard ignorata, solo https e host pubblici, nessun redirect; i tre casi limite dell'URL: host non raggiungibile, redirect, content-type inatteso)
   - [x] 7.7.3 (rotte `decks.export` `/mazzo/{utente}/{mazzo}/esporta/{txt|json}/{versione?}`, `decks.import` e `decks.import.store` su `/mazzi/importa`; vista `decks/import` con tab file/URL) `DeckController::export` + rotta `decks.export`; `DeckImportController` + rotte `decks.import`/`decks.import.store` + vista `decks/import`
-  - [ ] 7.7.0bis → piano 18, Step 4
+  - [x] 7.7.0bis → piano 18, Step 4
     - [x] File esportato da swudb.com (Twin Suns, 2026-12-11): chiave `secondleader` giusta, id a 3 cifre; `DeckExporter` ora scrive anche lui 3 cifre; test aggiunto
-    - [ ] Chiave `secondLeader` nel JSON nativo (import da link): serve il link di un mazzo Twin Suns
+    - [x] Import da link di un mazzo Twin Suns provato dall'utente in produzione (2026-12-11)
   - Limite noto: i nomi in DB sono in italiano, quindi l'import TXT per nome funziona solo con file esportati da questo sito; per file con nomi inglesi si usa il JSON (id)
 - [x] Modifica fuori piano (rilevata il 2026-10-19): copia di un mazzo visibile come nuovo mazzo privato dell'utente loggato (`POST /mazzi/copia/{utente}/{mazzo}/{versione?}`, `decks.copy`, `DeckController::copy`; nome `copia di <nome>` con suffisso `(2)`, `(3)`... se esiste già, versione 1); pulsante "Copia come nuovo mazzo" in `decks/show` per chi non può modificare il mazzo o guarda una versione vecchia; coperta da `DeckPagesTest`
 - [x] 7.8 Statistiche mazzo incorporate e migliorie UI show/edit:
@@ -353,7 +353,7 @@
 - [x] Telegram: webhook registrato il 2026-11-25 su `https://unlimiteddb.mandich.dev/telegram/webhook` (con `secret_token`, `allowed_updates=["message"]`); prima non ce n'era nessuno
 - [x] Telegram: ruotare il token del bot da BotFather (`/revoke`, il token è finito in chiaro in una conversazione), aggiornare `.env` di vecchio e nuovo sito, riavviare i container e controllare di nuovo `getWebhookInfo`; provare `/search` dal bot
 - [x] Cutover, resti sistemati il 2026-11-25: `APP_URL` del nuovo `.env` ora `https://unlimiteddb.mandich.dev` (container ricreati), cron `schedule:run` di `SWUDB_app` commentato, `pcntl` presente in `app` e `worker`; il vecchio sito risponde 404 su `unlimiteddb-old.mandich.dev` perché è stato fermato apposta con `docker compose down` (VM lenta; volumi e backup in `~/backup/pre-cutover-2026-11-24` intatti, per riaccenderlo: `cd ~/sites/SWUDB && docker compose up -d`)
-- [ ] (→ piano 18, Step 5) `~/scripts/backup.sh` (cron del martedì 00:00) sostituito il 2026-11-26 con la versione che salta i siti non attivi (prima, con `set -e`, `SWUDB` fermo avrebbe bloccato il backup di tutti i siti); provato a mano: dump di `unlimiteddb` ok (56 MB), ma `riccardomandich` risulta saltato pur avendo il database in esecuzione, da verificare il nome del servizio nel suo compose. Nota sulla Action del branch `laravel`: un push riaccende il vecchio sito, ma su `unlimiteddb-old`, quindi non tocca la produzione
+- [x] (piano 18, Step 5: nessun errore, `riccardomandich` è spento di proposito) `~/scripts/backup.sh` (cron del martedì 00:00) sostituito il 2026-11-26 con la versione che salta i siti non attivi (prima, con `set -e`, `SWUDB` fermo avrebbe bloccato il backup di tutti i siti); provato a mano: dump di `unlimiteddb` ok (56 MB), ma `riccardomandich` risulta saltato pur avendo il database in esecuzione, da verificare il nome del servizio nel suo compose. Nota sulla Action del branch `laravel`: un push riaccende il vecchio sito, ma su `unlimiteddb-old`, quindi non tocca la produzione
 - [x] 2026-11-26: `TelegramServiceTest` ha il test sul `deleteMessage` senza id e la prova dal vivo (saltata di default, `TELEGRAM_LIVE_TEST=1`) che invia un messaggio vero e lo cancella sempre in un `finally`; nessun altro test manda messaggi veri (richieste simulate); da eseguire insieme al resto della suite
 - [x] (eseguito il 2026-11-25) Dopo la chiusura in blocco degli errori con SQL: `UPDATE system_errors SET resolved_at = NOW() WHERE status = 'resolved' AND resolved_at IS NULL`
 
@@ -363,24 +363,29 @@
 - [x] Step 3 Visuale da telefono di `/mazzi` e degli header delle pagine dei mazzi
 - [x] Step 4 Test
 - [x] Fuori piano: gli interruttori della curva dei costi (Unità, Miglioria, Evento) non funzionavano, `@js` non è compilato negli attributi di un componente Blade (`decks/partials/statistics.blade.php`, test in `DeckStatisticsTest`)
+- [x] Fuori piano (2026-12-11): quegli interruttori cambiavano colore ma non il grafico, che segnalava di essere pronto prima che fossero in ascolto; ora lo cercano al momento del clic (verificato con browser automatico; da pubblicare)
 
 ## 17 — Ricerca del bot ad album `implementationPlan-17-botRicercaAlbum.md`
 - [x] Step 1 `TelegramService`: album, tastiera inline, risposta ai pulsanti
 - [x] Step 2 `/search` ad album da 5 con pulsanti avanti/indietro
 - [x] Step 3 Gestione dei `callback_query` nel webhook
 - [x] Step 4 Test di `TelegramController` (provato solo con Telegram simulato)
-- [ ] Step 5 Registrare di nuovo il webhook con `callback_query` (a mano, dopo il deploy)
+- [ ] Step 5 Dopo il deploy
+  - [x] Webhook registrato di nuovo con `callback_query` (2026-12-11)
+  - [ ] Provare `/search` e i pulsanti
 
-## 18 — Test mancanti e verifiche rimaste `implementationPlan-18-testEVerifiche.md`
+## 18 — Test mancanti e verifiche rimaste ✅ `implementationPlan-V-18-testEVerifiche.md` (2026-12-11)
 - [x] Step 1 Test dei validator di formato
 - [x] Step 2 Test di `CollectionController`
 - [x] Step 3 Verifiche sulle pagine dei mazzi (i grafici non si sono potuti vedere: Chart.js arriva da CDN, non raggiungibile dall'ambiente di prova; dare un'occhiata a mano)
-- [ ] Step 4 Export reale di swudb.com (file verificato il 2026-12-11, resta l'import da link)
-- [ ] Step 5 `backup.sh` sulla VM
+- [x] Step 4 Export reale di swudb.com (file e import da link)
+- [x] Step 5 `backup.sh` sulla VM
 
 ## Aggiornamento 2026-12-10
 - [x] README, `todo.md` e indice dei piani allineati ai piani 13, 15 e 16–18
-- [ ] Rilanciare la suite sul computer di sviluppo (in cloud: 191 passati, 1 saltato, 576 asserzioni), poi commit e push su `new` (fa partire il deploy)
+- [x] Commit e push su `new` dei piani 16–18 (2026-12-11, versione 1.0.5)
+- [ ] Rilanciare la suite sul computer di sviluppo (in cloud, 2026-12-11: 192 passati, 1 saltato, 579 asserzioni)
+- [ ] Commit e push della correzione alla curva dei costi e dei documenti
 
 ## Backlog (non pianificato in dettaglio)
 - Condivisione social dei mazzi

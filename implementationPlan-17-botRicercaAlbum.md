@@ -9,7 +9,7 @@ Oggi `/search luke` manda solo la prima carta trovata. Dopo:
 - **più carte**: un album con le prime 5 immagini e sotto un messaggio con l'elenco (nomi e link) e i pulsanti ◀ ▶.
   Premendo un pulsante l'album vecchio viene cancellato e arriva la pagina nuova (scelta dell'utente).
 
-> **Stato (2026-12-10):** Step 1–4 fatti e testati con Telegram simulato. Resta lo Step 5.
+> **Stato (2026-12-11):** Step 1–4 fatti e testati con Telegram simulato. Step 5: webhook registrato con `callback_query` (verificato con `getWebhookInfo`); resta la prova di `/search` e dei pulsanti.
 
 ## Step 1 — `TelegramService`
 Nuovi metodi: `sendMediaGroup`, `deleteMessages`, `answerCallbackQuery`.

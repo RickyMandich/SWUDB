@@ -33,8 +33,8 @@ Eseguire i piani in ordine di numero. Ogni piano elenca in testa i propri prereq
 | 14b | [`implementationPlan-V-14b-deltaCollezioneVarianti.md`](implementationPlan-V-14b-deltaCollezioneVarianti.md) | Carte mancanti: `DeckGapCalculator` somma le copie di tutte le varianti all'originale (decisione dell'utente, nota dello Step 2.5 del piano 14) | ✅ completato |
 | 15 | [`implementationPlan-V-15-fixCatenaDoppiaImport.md`](implementationPlan-V-15-fixCatenaDoppiaImport.md) | Import carte: la pagina successiva si accoda una sola volta (`dispatchNext()`), `pcntl` nell'immagine, `$timeout` 600 e `DB_QUEUE_RETRY_AFTER` 720; nato dal reimport sulla VM del 2026-11-25 (due catene in parallelo dalla pagina 18). Da rilasciare prima della prima scansione schedulata (2026-11-30) | ✅ completato |
 | 16 | [`implementationPlan-V-16-menuEPaginaMazzi.md`](implementationPlan-V-16-menuEPaginaMazzi.md) | Menu con Mazzi e Collezione, pulsanti nella lista mazzi, visuale da telefono | ✅ completato (2026-12-10) |
-| 17 | [`implementationPlan-17-botRicercaAlbum.md`](implementationPlan-17-botRicercaAlbum.md) | `/search` del bot ad album con pulsanti di pagina, test del webhook | Step 1–4 fatti (2026-12-10); resta lo Step 5 (webhook, dopo il deploy) |
-| 18 | [`implementationPlan-18-testEVerifiche.md`](implementationPlan-18-testEVerifiche.md) | Test mancanti e verifiche rimaste | Step 1–3 fatti (2026-12-10); restano 4 (export swudb.com) e 5 (`backup.sh`) |
+| 17 | [`implementationPlan-17-botRicercaAlbum.md`](implementationPlan-17-botRicercaAlbum.md) | `/search` del bot ad album con pulsanti di pagina, test del webhook | Step 1–4 fatti (2026-12-10), webhook registrato (2026-12-11); resta la prova dei pulsanti |
+| 18 | [`implementationPlan-V-18-testEVerifiche.md`](implementationPlan-V-18-testEVerifiche.md) | Test mancanti e verifiche rimaste | ✅ completato (2026-12-11) |
 
 ### Piani trasversali (non numerati)
 | File | Contenuto | Stato |

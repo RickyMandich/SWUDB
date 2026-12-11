@@ -123,18 +123,8 @@
             document.addEventListener('alpine:init', () => {
                 Alpine.data('deckCostCurveManager', (costLabels, byType) => ({
                     active: ['Unità', 'Miglioria', 'Evento'],
-                    chart: null,
                     labels: costLabels,
                     byType: byType,
-
-                    init() {
-                        this.$nextTick(() => {
-                            window.addEventListener('cost-curve-chart-ready', (e) => {
-                                this.chart = e.detail;
-                                this.update();
-                            });
-                        });
-                    },
 
                     toggle(type) {
                         if (this.active.includes(type)) {
@@ -146,12 +136,14 @@
                     },
 
                     update() {
-                        if (!this.chart) return;
+                        // Il grafico si cerca al momento: non va tenuto nello stato di Alpine, che lo renderebbe reattivo
+                        const chart = typeof Chart === 'undefined' ? null : Chart.getChart(document.getElementById('cost-curve-chart'));
+                        if (!chart) return;
                         const combined = this.labels.map((_, i) => {
                             return this.active.reduce((sum, t) => sum + (this.byType[t]?.[i] || 0), 0);
                         });
-                        this.chart.data.datasets[0].data = combined;
-                        this.chart.update();
+                        chart.data.datasets[0].data = combined;
+                        chart.update();
                     }
                 }));
             });
@@ -193,7 +185,6 @@
                             }
                         });
                         costEl._chartInstance = costChart;
-                        window.dispatchEvent(new CustomEvent('cost-curve-chart-ready', { detail: costChart }));
                     }
 
                     // 2. Potenza e Vita medie per costo (Line Chart: rossa potenza, blu vita)

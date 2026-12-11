@@ -5,9 +5,9 @@
 ## In parole semplici
 Raccoglie i punti rimasti aperti nei piani già chiusi: test che non sono mai stati scritti e controlli mai fatti.
 
-> **Stato (2026-12-11):** Step 1–3 fatti.
-> - Step 4: il file esportato da swudb.com è verificato (chiave `secondleader`, id a 3 cifre; l'export di questo sito ora usa 3 cifre). Resta l'import da link, che legge un altro formato (`secondLeader`): serve il link di un mazzo Twin Suns.
-> - Step 5: lo script cerca un servizio chiamato `db`. Serve l'output di `cd ~/sites/riccardomandich && ls -a && docker compose ps -a`.
+> **Completato (2026-12-11).**
+> - Step 4: file esportato da swudb.com verificato (chiave `secondleader`, id a 3 cifre; l'export di questo sito ora usa 3 cifre); import da link (`https://swudb.com/deck/fXKJRWIPdl`) provato dall'utente in produzione.
+> - Step 5: nessun errore nello script. `riccardomandich` è tenuto spento di proposito (nessun container) e il servizio del database si chiama `db`, come lo script si aspetta.
 
 ## Step 1 — Test dei validator di formato (ex 7.5bis)
 `tests/Feature/Decks/DeckValidationTest.php`: carte contate per copie, leader e base mancanti, limite di copie, Data Vault (`JTL24`), rotazione di Premier, aspetti secondari di Twin Suns nei quattro casi.
@@ -29,4 +29,4 @@ cat ~/scripts/backup.sh
 ```
 Il nome del servizio del database deve coincidere con quello che lo script cerca.
 
-A tutti gli step chiusi, rinominare in `implementationPlan-V-18-testEVerifiche.md`.
+

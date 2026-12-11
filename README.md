@@ -42,17 +42,16 @@ Sito: <https://unlimiteddb.mandich.dev> (host impostato da `SITE_HOST` nel `.env
 - API REST pubblica di sola lettura (piano 10, `routes/api.php`, prefisso `/api`): ricerca carte, dettaglio carta e dettaglio mazzo pubblico in JSON, con `CardResource` e `DeckResource` (vedi "API pubblica"). Sanctum è installato ma non ancora usato.
 
 **Non ancora implementato / non funzionante**
-- Bot Telegram: nessun codice mette ancora in coda `NotifyAdminJob`. I pulsanti di `/search` funzionano in produzione solo dopo aver registrato di nuovo il webhook con `callback_query` (piano 17, Step 5; vedi "Bot Telegram"). Il prefisso dei messaggi (es. `dev: `) è configurabile con `TELEGRAM_MESSAGE_PREFIX`.
+- Bot Telegram: nessun codice mette ancora in coda `NotifyAdminJob`. I pulsanti di `/search` richiedono il webhook registrato con `callback_query` (fatto in produzione il 2026-12-11, resta la prova sul bot: piano 17, Step 5; vedi "Bot Telegram"). Il prefisso dei messaggi (es. `dev: `) è configurabile con `TELEGRAM_MESSAGE_PREFIX`.
 - Import carte (piano 12 completato il 2026-10-27): l'import completo in locale ha elaborato 32 pagine e 3135 carte con 0 problemi e picco di memoria 80 MB; provati anche l'invio di una sola mail con le carte nuove e la ripresa con `cards:scan --page=N`.
 - Import carte, lock appeso: il lock di `cards:scan` può restare appeso fino a 3 ore se un worker muore senza che la coda chiami `failed()`; per liberarlo `php artisan cache:forget cards-import:running` (nel container `app`).
 - Varianti delle carte (piano 14, `implementationPlan-V-14-variantiCarte.md` e sua correzione): **il codice è applicato** (colonne `original_card_id`, `variant_type` e `variant_code` su `cards`, import a due fasi originali → varianti, scheda con le altre versioni, `DeckGapCalculator` per carta originale, test in `CardVariantsTest` e `DeckGapCalculatorTest`), è in produzione dal 2026-11-25 ed era stato provato in locale (2026-11-15): 10801 carte (3278 originali e 7523 varianti) e 0 errori. Il primo scan aveva dato 1430 errori `Duplicate entry ... cards_expansion_number_unique` sulle varianti, risolti con la migration `2026_11_15_171800` (indice non unico su `(expansion, number)`) e rilanciando `cards:scan --phase=variants`.
 - Mazzi (piani 06 e 07, rifiniture aperte; dettaglio in `todo.md`):
   - `'JTL24'` (Data Vault) è scritto a mano nei tre validator (scelta voluta, per ora);
-  - import TXT: i nomi nel database sono in italiano, quindi per nome funziona solo con file esportati da questo sito (per nomi inglesi si usa il JSON, che identifica la carta dall'id); il file esportato da swudb.com è verificato (chiave `secondleader`), mentre la chiave `secondLeader` del JSON nativo, usato dall'import da link, è ancora da verificare (piano 18, Step 4).
+  - import TXT: i nomi nel database sono in italiano, quindi per nome funziona solo con file esportati da questo sito (per nomi inglesi si usa il JSON, che identifica la carta dall'id).
 - API pubblica, rifiniture (piano 10, `todo.md` 11.3): i test sono in `tests/Feature/Api/PublicApiTest.php` (14, tutti verdi dal 2026-10-26: `CardBuilder::aspectOrderKey()` sceglie l'SQL per MariaDB o SQLite); gli endpoint autenticati con token Sanctum non esistono (`User` non ha `HasApiTokens`).
 - `/` non è una pagina pubblica: fa redirect a `/dashboard` (richiede login e email verificata). Il logo nel menu punta ancora alla dashboard anche per gli ospiti.
 - Nessuno scheduler nel compose di sviluppo (voluto: `cards:scan` si lancia a mano). In produzione `schedule:work` gira come programma di `docker/supervisor/worker.conf` nel container `worker`.
-- `~/scripts/backup.sh` sulla VM (fuori da questa repo) salta il sito `riccardomandich` pur avendo il database acceso (piano 18, Step 5).
 
 ## Stack
 
