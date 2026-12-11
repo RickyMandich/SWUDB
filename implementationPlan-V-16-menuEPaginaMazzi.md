@@ -1,6 +1,6 @@
 # Implementation plan 16 — Menu e pagina mazzi
 
-> Parte dell'indice [`implementationPlan-ricostruzioneUnlimitedDB.md`](implementationPlan-ricostruzioneUnlimitedDB.md). Data: 2026-12-10.
+> Parte dell'indice [`implementationPlan-V-ricostruzioneUnlimitedDB.md`](implementationPlan-V-ricostruzioneUnlimitedDB.md). Data: 2026-12-10.
 
 ## In parole semplici
 Nel menu mancano le voci per arrivare a **Mazzi** e **Collezione**. Nella lista mazzi non ci sono scorciatoie, e da telefono tre cose non vanno:

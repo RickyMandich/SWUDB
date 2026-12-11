@@ -1,6 +1,6 @@
 # Implementation plan 10 — Ricostruzione UnlimitedDB · Fase 11: API REST pubblica
 
-> Parte dell'indice [`implementationPlan-ricostruzioneUnlimitedDB.md`](implementationPlan-ricostruzioneUnlimitedDB.md).
+> Parte dell'indice [`implementationPlan-V-ricostruzioneUnlimitedDB.md`](implementationPlan-V-ricostruzioneUnlimitedDB.md).
 > **Prerequisiti**: [`implementationPlan-V-02-ricostruzioneAllineamentoSchema.md`](implementationPlan-V-02-ricostruzioneAllineamentoSchema.md) (relazioni con `card_id`),
 > [`implementationPlan-V-05-ricostruzioneCatalogoPubblico.md`](implementationPlan-V-05-ricostruzioneCatalogoPubblico.md) Step 10.1 (`CardSearch`, condiviso con la pagina `/carte`) e
 > [`implementationPlan-V-06-ricostruzioneMazziDominio.md`](implementationPlan-V-06-ricostruzioneMazziDominio.md) (enum e relazioni dei mazzi).

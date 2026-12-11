@@ -1,6 +1,6 @@
 # Implementation plan 06 — Ricostruzione UnlimitedDB · Fase 7a: mazzi, dominio e regole di formato
 
-> Parte dell'indice [`implementationPlan-ricostruzioneUnlimitedDB.md`](implementationPlan-ricostruzioneUnlimitedDB.md). Le pagine e l'export/import stanno in
+> Parte dell'indice [`implementationPlan-V-ricostruzioneUnlimitedDB.md`](implementationPlan-V-ricostruzioneUnlimitedDB.md). Le pagine e l'export/import stanno in
 > [`implementationPlan-07-ricostruzioneMazziPagine.md`](implementationPlan-07-ricostruzioneMazziPagine.md) (Fase 7b, da fare dopo questa).
 >
 > **Prerequisito**: [`implementationPlan-V-02-ricostruzioneAllineamentoSchema.md`](implementationPlan-V-02-ricostruzioneAllineamentoSchema.md) applicato (pivot con `card_id`, `Deck::cards()` corretta).

@@ -13,7 +13,7 @@ Sito: <https://unlimiteddb.mandich.dev> (host impostato da `SITE_HOST` nel `.env
 
 > **Questo README descrive il progetto così com'è oggi**, non come sarà a fine implementation plan.
 > Ciò che non funziona ancora è indicato esplicitamente ("Non ancora implementato"). La roadmap sta in
-> [`todo.md`](todo.md) e negli implementation plan numerati, il cui indice e ordine di esecuzione sono in [`implementationPlan-ricostruzioneUnlimitedDB.md`](implementationPlan-ricostruzioneUnlimitedDB.md).
+> [`todo.md`](todo.md) e negli implementation plan numerati, il cui indice e ordine di esecuzione sono in [`implementationPlan-V-ricostruzioneUnlimitedDB.md`](implementationPlan-V-ricostruzioneUnlimitedDB.md).
 
 ## Stato attuale
 
@@ -42,7 +42,7 @@ Sito: <https://unlimiteddb.mandich.dev> (host impostato da `SITE_HOST` nel `.env
 - API REST pubblica di sola lettura (piano 10, `routes/api.php`, prefisso `/api`): ricerca carte, dettaglio carta e dettaglio mazzo pubblico in JSON, con `CardResource` e `DeckResource` (vedi "API pubblica"). Sanctum è installato ma non ancora usato.
 
 **Non ancora implementato / non funzionante**
-- Bot Telegram: nessun codice mette ancora in coda `NotifyAdminJob`. I pulsanti di `/search` richiedono il webhook registrato con `callback_query` (fatto in produzione il 2026-12-11, resta la prova sul bot: piano 17, Step 5; vedi "Bot Telegram"). Il prefisso dei messaggi (es. `dev: `) è configurabile con `TELEGRAM_MESSAGE_PREFIX`.
+- Bot Telegram: nessun codice mette ancora in coda `NotifyAdminJob`. I pulsanti di `/search` richiedono il webhook registrato con `callback_query` (vedi "Bot Telegram"). Il prefisso dei messaggi (es. `dev: `) è configurabile con `TELEGRAM_MESSAGE_PREFIX`.
 - Import carte (piano 12 completato il 2026-10-27): l'import completo in locale ha elaborato 32 pagine e 3135 carte con 0 problemi e picco di memoria 80 MB; provati anche l'invio di una sola mail con le carte nuove e la ripresa con `cards:scan --page=N`.
 - Import carte, lock appeso: il lock di `cards:scan` può restare appeso fino a 3 ore se un worker muore senza che la coda chiami `failed()`; per liberarlo `php artisan cache:forget cards-import:running` (nel container `app`).
 - Varianti delle carte (piano 14, `implementationPlan-V-14-variantiCarte.md` e sua correzione): **il codice è applicato** (colonne `original_card_id`, `variant_type` e `variant_code` su `cards`, import a due fasi originali → varianti, scheda con le altre versioni, `DeckGapCalculator` per carta originale, test in `CardVariantsTest` e `DeckGapCalculatorTest`), è in produzione dal 2026-11-25 ed era stato provato in locale (2026-11-15): 10801 carte (3278 originali e 7523 varianti) e 0 errori. Il primo scan aveva dato 1430 errori `Duplicate entry ... cards_expansion_number_unique` sulle varianti, risolti con la migration `2026_11_15_171800` (indice non unico su `(expansion, number)`) e rilanciando `cards:scan --phase=variants`.
@@ -101,7 +101,7 @@ tests/                                test Pest (Feature/Auth, Feature/Cards, Fe
 .agent/rules/*.md                     regole specifiche del progetto (da rispettare sempre)
 .env-overrides                        variabili NON sensibili tracciate in Git (versione app)
 todo.md                               roadmap/avanzamento
-implementationPlan-NN-*.md            piani di implementazione numerati, in ordine di esecuzione (indice: implementationPlan-ricostruzioneUnlimitedDB.md)
+implementationPlan-NN-*.md            piani di implementazione numerati, in ordine di esecuzione (indice: implementationPlan-V-ricostruzioneUnlimitedDB.md)
 ```
 
 ## Setup locale
@@ -365,7 +365,7 @@ La versione sta in `.env-overrides` (`APP_VERSION_PRIMARY/SECONDARY/TERTIARY`). 
   aggiorna quando una funzionalità è davvero nel codice, e ciò che è pianificato ma assente si segnala come tale
   in "Non ancora implementato".
 - Viste Blade: layout `x-app-layout` / `x-guest-layout`, riuso dei componenti Breeze, componenti Bladewind (`<x-bladewind.*>`) per i widget che Breeze non ha, stile Tailwind
-  (dettagli nella sezione "Convenzioni per le view" di `implementationPlan-ricostruzioneUnlimitedDB.md`).
+  (dettagli nella sezione "Convenzioni per le view" di `implementationPlan-V-ricostruzioneUnlimitedDB.md`).
 - **Dark Mode e Pallette UI**: l'app supporta la dark mode tramite la classe `dark:` di Tailwind. La pallette da mantenere coerente è:
   - Sfondo primario: `bg-gray-100` / `dark:bg-gray-900`
   - Sfondo secondario (card, header, nav): `bg-white` / `dark:bg-gray-800`

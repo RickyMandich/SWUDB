@@ -1,6 +1,6 @@
 # Implementation plan 05 — Ricostruzione UnlimitedDB · Fase 10: catalogo pubblico e UI
 
-> Parte dell'indice [`implementationPlan-ricostruzioneUnlimitedDB.md`](implementationPlan-ricostruzioneUnlimitedDB.md).
+> Parte dell'indice [`implementationPlan-V-ricostruzioneUnlimitedDB.md`](implementationPlan-V-ricostruzioneUnlimitedDB.md).
 >
 > **Ordine di esecuzione consigliato**: Step 10.3 → 10.1 → 10.4 → 10.5. Lo **Step 10.2 (statistiche mazzo) è stato spostato nel piano 07** e diventa lo Step 7.8 di
 > [`implementationPlan-07-ricostruzioneMazziPagine.md`](implementationPlan-07-ricostruzioneMazziPagine.md): è una pagina dei mazzi e dipende da `DeckController`, rotte e viste di quel piano, quindi non ha senso che stia nel piano delle carte.

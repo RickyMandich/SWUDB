@@ -1,5 +1,7 @@
 # Implementation Plan — Ricostruzione UnlimitedDB (indice)
 
+> ✅ **Completato (2026-12-11):** tutti i piani numerati (00–18) sono chiusi. Il file resta come riferimento per schema del database, convenzioni delle viste e backlog.
+
 > Il piano unico è stato diviso in parti **numerate nell'ordine in cui vanno eseguite**. Questo file è l'indice e raccoglie i riferimenti comuni a tutte le parti (schema del database, convenzioni per le view, note di analisi);
 > non contiene step da eseguire.
 >
@@ -10,7 +12,7 @@
 
 ### Ordine di esecuzione
 Eseguire i piani in ordine di numero. Ogni piano elenca in testa i propri prerequisiti. Quando un piano è completato si rinomina da `implementationPlan-NN-...md` a `implementationPlan-V-NN-...md`
-(i file `implementationPlan-V-*.md` sono ignorati da Git), e si spunta `todo.md`.
+e si spunta `todo.md`.
 
 | N. | File | Contenuto | Stato |
 |---|---|---|---|
@@ -18,12 +20,12 @@ Eseguire i piani in ordine di numero. Ogni piano elenca in testa i propri prereq
 | 01 | [`implementationPlan-V-01-ricostruzioneTelegramService.md`](implementationPlan-V-01-ricostruzioneTelegramService.md) | Fase 9a: `TelegramService` | ✅ completato |
 | 02 | [`implementationPlan-V-02-ricostruzioneAllineamentoSchema.md`](implementationPlan-V-02-ricostruzioneAllineamentoSchema.md) | Fase 4ter: pivot con `card_id`, relazioni, `publishedAt`, test del job | ✅ completato |
 | 03 | [`implementationPlan-V-03-ricostruzioneAdminErrori.md`](implementationPlan-V-03-ricostruzioneAdminErrori.md) | Fase 5: viste admin e email di scan | ✅ completato (gli Step 5.5.6–5.5.8, rimasti aperti, sono stati chiusi dal piano 12 il 2026-10-27) |
-| 04 | [`implementationPlan-V-04-ricostruzioneAdminEspansioni.md`](implementationPlan-V-04-ricostruzioneAdminEspansioni.md) | Fase 6: pagina admin espansioni | ✅ completato (resta la verifica manuale 6.4 nel `todo.md`) |
-| 05 | [`implementationPlan-V-05-ricostruzioneCatalogoPubblico.md`](implementationPlan-V-05-ricostruzioneCatalogoPubblico.md) | Fase 10: ricerca carte, dettaglio, nuove uscite, navigazione per ospiti (Step 10.2 statistiche mazzo spostato nel piano 07, come Step 7.8) | ✅ completato (restano rifiniture, dettaglio nel `todo.md`) |
-| 06 | [`implementationPlan-V-06-ricostruzioneMazziDominio.md`](implementationPlan-V-06-ricostruzioneMazziDominio.md) | Fase 7a: enum, relazioni, validator, policy dei mazzi | ✅ completato (resta 7.5bis: test dei validator) |
-| 07 | [`implementationPlan-V-07-ricostruzioneMazziPagine.md`](implementationPlan-V-07-ricostruzioneMazziPagine.md) | Fase 7b: pagine mazzi, export/import, statistiche mazzo (Step 7.8, ex 10.2 del piano 05) | ✅ completato (restano le verifiche a mano 7.6.6bis.6 e 7.6.7.4, 7.7.0bis, dettaglio nel `todo.md`; il presunto bug 7.6.6ter è risolto) |
+| 04 | [`implementationPlan-V-04-ricostruzioneAdminEspansioni.md`](implementationPlan-V-04-ricostruzioneAdminEspansioni.md) | Fase 6: pagina admin espansioni | ✅ completato |
+| 05 | [`implementationPlan-V-05-ricostruzioneCatalogoPubblico.md`](implementationPlan-V-05-ricostruzioneCatalogoPubblico.md) | Fase 10: ricerca carte, dettaglio, nuove uscite, navigazione per ospiti (Step 10.2 statistiche mazzo spostato nel piano 07, come Step 7.8) | ✅ completato |
+| 06 | [`implementationPlan-V-06-ricostruzioneMazziDominio.md`](implementationPlan-V-06-ricostruzioneMazziDominio.md) | Fase 7a: enum, relazioni, validator, policy dei mazzi | ✅ completato (test dei validator scritti con il piano 18) |
+| 07 | [`implementationPlan-V-07-ricostruzioneMazziPagine.md`](implementationPlan-V-07-ricostruzioneMazziPagine.md) | Fase 7b: pagine mazzi, export/import, statistiche mazzo (Step 7.8, ex 10.2 del piano 05) | ✅ completato (verifiche rimaste chiuse con il piano 18) |
 | 08 | [`implementationPlan-V-08-ricostruzioneCollezione.md`](implementationPlan-V-08-ricostruzioneCollezione.md) | Fase 8: collezione, carte mancanti/presenti | ✅ completato (2026-10-17, verifiche a mano comprese) |
-| 09 | [`implementationPlan-V-09-ricostruzioneBotTelegramWebhook.md`](implementationPlan-V-09-ricostruzioneBotTelegramWebhook.md) | Fase 9b: webhook, comandi, `NotifyAdminJob` | ✅ completato (resta il test opzionale 9.7) |
+| 09 | [`implementationPlan-V-09-ricostruzioneBotTelegramWebhook.md`](implementationPlan-V-09-ricostruzioneBotTelegramWebhook.md) | Fase 9b: webhook, comandi, `NotifyAdminJob` | ✅ completato (test 9.7 scritto con il piano 17) |
 | 10 | [`implementationPlan-V-10-ricostruzioneApiPubblica.md`](implementationPlan-V-10-ricostruzioneApiPubblica.md) | Fase 11: Sanctum, API pubblica, Resources | ✅ completato (Step 11.1, 11.2, 11.4, 11.5 con 14 test verdi, 11.5.8 `CardBuilder` compatibile con SQLite, suite del 2026-10-26: 111 passati, 4 falliti non dell'API; rinominato `V-` e blocco duplicato di `applyDefaultOrder()` tolto il 2026-10-26); lo Step 11.3 (token) è rimandato |
 | 11 | [`implementationPlan-V-11-githubActionBuildGhcr.md`](implementationPlan-V-11-githubActionBuildGhcr.md) | Fase 12: build dell'immagine su GitHub Actions (ghcr.io), script `deploy-image.sh` generico sulla VM (la parte specifica del sito sta negli hook `deploy/` della repo), deploy con pull | ✅ completato (2026-10-26, rollback compreso) |
 | 12 | [`implementationPlan-V-12-importCartePerPagina.md`](implementationPlan-V-12-importCartePerPagina.md) | Import carte: un job per pagina invece di uno solo (fix della memoria esaurita a ~180 pagine, `retry_after`, lock, mail con tetto, ripresa con `cards:scan --page=N`); assorbe 5.5.6–5.5.8 del piano 03 (sono i 4 test del job, gli unici ancora rossi nella suite del 2026-10-26). Nato come piano trasversale, numerato 12 il 2026-10-26 perché **prerequisito dello Step 13.4 del piano 13**; i suoi step vanno da 0 a 8, senza "Fase" | ✅ completato (2026-10-27): suite a 122 passati, import completo (32 pagine, 3135 carte, 0 problemi, picco 80 MB). `PAGE_SIZE` = 100 è voluto, il filtro `variantOf` è attivo; mail e ripresa con `--page=N` provate dall'utente |
@@ -33,7 +35,7 @@ Eseguire i piani in ordine di numero. Ogni piano elenca in testa i propri prereq
 | 14b | [`implementationPlan-V-14b-deltaCollezioneVarianti.md`](implementationPlan-V-14b-deltaCollezioneVarianti.md) | Carte mancanti: `DeckGapCalculator` somma le copie di tutte le varianti all'originale (decisione dell'utente, nota dello Step 2.5 del piano 14) | ✅ completato |
 | 15 | [`implementationPlan-V-15-fixCatenaDoppiaImport.md`](implementationPlan-V-15-fixCatenaDoppiaImport.md) | Import carte: la pagina successiva si accoda una sola volta (`dispatchNext()`), `pcntl` nell'immagine, `$timeout` 600 e `DB_QUEUE_RETRY_AFTER` 720; nato dal reimport sulla VM del 2026-11-25 (due catene in parallelo dalla pagina 18). Da rilasciare prima della prima scansione schedulata (2026-11-30) | ✅ completato |
 | 16 | [`implementationPlan-V-16-menuEPaginaMazzi.md`](implementationPlan-V-16-menuEPaginaMazzi.md) | Menu con Mazzi e Collezione, pulsanti nella lista mazzi, visuale da telefono | ✅ completato (2026-12-10) |
-| 17 | [`implementationPlan-17-botRicercaAlbum.md`](implementationPlan-17-botRicercaAlbum.md) | `/search` del bot ad album con pulsanti di pagina, test del webhook | Step 1–4 fatti (2026-12-10), webhook registrato (2026-12-11); resta la prova dei pulsanti |
+| 17 | [`implementationPlan-V-17-botRicercaAlbum.md`](implementationPlan-V-17-botRicercaAlbum.md) | `/search` del bot ad album con pulsanti di pagina, test del webhook | ✅ completato (2026-12-11) |
 | 18 | [`implementationPlan-V-18-testEVerifiche.md`](implementationPlan-V-18-testEVerifiche.md) | Test mancanti e verifiche rimaste | ✅ completato (2026-12-11) |
 
 ### Piani trasversali (non numerati)

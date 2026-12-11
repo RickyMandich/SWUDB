@@ -1,6 +1,6 @@
 # Implementation plan 17 — Ricerca del bot ad album
 
-> Parte dell'indice [`implementationPlan-ricostruzioneUnlimitedDB.md`](implementationPlan-ricostruzioneUnlimitedDB.md). Data: 2026-12-10.
+> Parte dell'indice [`implementationPlan-V-ricostruzioneUnlimitedDB.md`](implementationPlan-V-ricostruzioneUnlimitedDB.md). Data: 2026-12-10.
 
 ## In parole semplici
 Oggi `/search luke` manda solo la prima carta trovata. Dopo:
@@ -9,7 +9,7 @@ Oggi `/search luke` manda solo la prima carta trovata. Dopo:
 - **più carte**: un album con le prime 5 immagini e sotto un messaggio con l'elenco (nomi e link) e i pulsanti ◀ ▶.
   Premendo un pulsante l'album vecchio viene cancellato e arriva la pagina nuova (scelta dell'utente).
 
-> **Stato (2026-12-11):** Step 1–4 fatti e testati con Telegram simulato. Step 5: webhook registrato con `callback_query` (verificato con `getWebhookInfo`); resta la prova di `/search` e dei pulsanti.
+> **Completato (2026-12-11).** Step 1–4 testati con Telegram simulato; Step 5: webhook registrato con `callback_query` e `/search` con i pulsanti provato dall'utente sul bot in produzione.
 
 ## Step 1 — `TelegramService`
 Nuovi metodi: `sendMediaGroup`, `deleteMessages`, `answerCallbackQuery`.
@@ -34,4 +34,4 @@ SECRET=$(grep '^TELEGRAM_WEBHOOK_SECRET=' .env | cut -d= -f2- | tr -d '"')
 curl -F "url=https://unlimiteddb.mandich.dev/telegram/webhook" -F "secret_token=$SECRET" -F 'allowed_updates=["message","callback_query"]' "https://api.telegram.org/bot$TOKEN/setWebhook"
 curl "https://api.telegram.org/bot$TOKEN/getWebhookInfo"
 ```
-Poi provare `/search luke` e i pulsanti. A prova fatta, rinominare il file in `implementationPlan-V-17-botRicercaAlbum.md`.
+Poi provare `/search luke` e i pulsanti.

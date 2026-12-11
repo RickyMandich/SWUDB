@@ -1,6 +1,6 @@
 # Implementation plan — Ricostruzione UnlimitedDB · Fondamenta (Fasi 1–4bis) ✅ COMPLETATO
 
-> Parte dell'indice [`implementationPlan-ricostruzioneUnlimitedDB.md`](implementationPlan-ricostruzioneUnlimitedDB.md).
+> Parte dell'indice [`implementationPlan-V-ricostruzioneUnlimitedDB.md`](implementationPlan-V-ricostruzioneUnlimitedDB.md).
 > Storico di tutto ciò che è già nel codice: **non c'è nulla da eseguire qui**. I blocchi di codice lunghi del vecchio piano sono
 > stati sostituiti dal puntatore al file reale, e restano solo decisioni, gotcha e tabelle di riferimento ancora utili.
 > Allineato al codice a fine settembre 2026. Le correzioni ancora aperte sono nelle altre parti (vedi indice).

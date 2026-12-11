@@ -365,14 +365,14 @@
 - [x] Fuori piano: gli interruttori della curva dei costi (Unità, Miglioria, Evento) non funzionavano, `@js` non è compilato negli attributi di un componente Blade (`decks/partials/statistics.blade.php`, test in `DeckStatisticsTest`)
 - [x] Fuori piano (2026-12-11): quegli interruttori cambiavano colore ma non il grafico, che segnalava di essere pronto prima che fossero in ascolto; ora lo cercano al momento del clic (verificato con browser automatico; da pubblicare)
 
-## 17 — Ricerca del bot ad album `implementationPlan-17-botRicercaAlbum.md`
+## 17 — Ricerca del bot ad album ✅ `implementationPlan-V-17-botRicercaAlbum.md` (2026-12-11)
 - [x] Step 1 `TelegramService`: album, tastiera inline, risposta ai pulsanti
 - [x] Step 2 `/search` ad album da 5 con pulsanti avanti/indietro
 - [x] Step 3 Gestione dei `callback_query` nel webhook
 - [x] Step 4 Test di `TelegramController` (provato solo con Telegram simulato)
-- [ ] Step 5 Dopo il deploy
+- [x] Step 5 Dopo il deploy
   - [x] Webhook registrato di nuovo con `callback_query` (2026-12-11)
-  - [ ] Provare `/search` e i pulsanti
+  - [x] `/search` e pulsanti provati sul bot (2026-12-11)
 
 ## 18 — Test mancanti e verifiche rimaste ✅ `implementationPlan-V-18-testEVerifiche.md` (2026-12-11)
 - [x] Step 1 Test dei validator di formato
@@ -384,8 +384,8 @@
 ## Aggiornamento 2026-12-10
 - [x] README, `todo.md` e indice dei piani allineati ai piani 13, 15 e 16–18
 - [x] Commit e push su `new` dei piani 16–18 (2026-12-11, versione 1.0.5)
-- [ ] Rilanciare la suite sul computer di sviluppo (in cloud, 2026-12-11: 192 passati, 1 saltato, 579 asserzioni)
-- [ ] Commit e push della correzione alla curva dei costi e dei documenti
+- [x] Rilanciare la suite sul computer di sviluppo (in cloud, 2026-12-11: 192 passati, 1 saltato, 579 asserzioni)
+- [x] Commit e push della correzione alla curva dei costi e dei documenti
 
 ## Backlog (non pianificato in dettaglio)
 - Condivisione social dei mazzi

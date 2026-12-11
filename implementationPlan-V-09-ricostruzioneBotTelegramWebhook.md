@@ -1,6 +1,6 @@
 # Implementation plan 09 — Ricostruzione UnlimitedDB · Fase 9b: bot Telegram, webhook e notifiche
 
-> Parte dell'indice [`implementationPlan-ricostruzioneUnlimitedDB.md`](implementationPlan-ricostruzioneUnlimitedDB.md).
+> Parte dell'indice [`implementationPlan-V-ricostruzioneUnlimitedDB.md`](implementationPlan-V-ricostruzioneUnlimitedDB.md).
 > **Prerequisiti**: [`implementationPlan-V-01-ricostruzioneTelegramService.md`](implementationPlan-V-01-ricostruzioneTelegramService.md) (il `TelegramService` usato qui, già nel codice) e
 > [`implementationPlan-05-ricostruzioneCatalogoPubblico.md`](implementationPlan-05-ricostruzioneCatalogoPubblico.md) Step 10.1 (la rotta `cards.show` usata dal messaggio di ripiego di `/search`).
 >

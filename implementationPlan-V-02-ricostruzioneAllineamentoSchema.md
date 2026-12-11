@@ -1,6 +1,6 @@
 # Implementation plan 02 — Ricostruzione UnlimitedDB · Fase 4ter: allineamento schema, modelli e test
 
-> Parte dell'indice [`implementationPlan-ricostruzioneUnlimitedDB.md`](implementationPlan-ricostruzioneUnlimitedDB.md). **Da eseguire dopo il piano 01** (`TelegramService`, senza il quale i test dello Step 4ter.5 non girano) e prima di tutti gli altri (i piani 06, 07, 08 e 10 danno per scontato lo schema di riferimento, con `card_id` nelle pivot).
+> Parte dell'indice [`implementationPlan-V-ricostruzioneUnlimitedDB.md`](implementationPlan-V-ricostruzioneUnlimitedDB.md). **Da eseguire dopo il piano 01** (`TelegramService`, senza il quale i test dello Step 4ter.5 non girano) e prima di tutti gli altri (i piani 06, 07, 08 e 10 danno per scontato lo schema di riferimento, con `card_id` nelle pivot).
 >
 > Cosa è stato trovato confrontando il piano con il codice (settembre 2026):
 > - le pivot `card_aspect`, `card_trait`, `deck_cards` hanno la colonna che punta alla carta chiamata **`id`** (schema di riferimento: `card_id`);

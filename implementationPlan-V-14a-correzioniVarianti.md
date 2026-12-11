@@ -2,7 +2,7 @@
 
 > **Sostituito dal 2026-10-29 da [`implementationPlan-14-variantiCarte-Correzione.md`](implementationPlan-14-variantiCarte-Correzione.md)**, che riunisce ciò che resta di 14a e 14b. Questo file resta come storico dell'analisi.
 
-> Parte dell'indice [`implementationPlan-ricostruzioneUnlimitedDB.md`](implementationPlan-ricostruzioneUnlimitedDB.md). Corregge ciò che è emerso verificando l'applicazione di [`implementationPlan-14-variantiCarte.md`](implementationPlan-14-variantiCarte.md) (Step 1–5 applicati, Step 6–8 non ancora).
+> Parte dell'indice [`implementationPlan-V-ricostruzioneUnlimitedDB.md`](implementationPlan-V-ricostruzioneUnlimitedDB.md). Corregge ciò che è emerso verificando l'applicazione di [`implementationPlan-14-variantiCarte.md`](implementationPlan-14-variantiCarte.md) (Step 1–5 applicati, Step 6–8 non ancora).
 > **Va applicato prima di proseguire con gli Step 6–8 del piano 14**, e comunque prima dello Step 13.4 del piano 13.
 > Regola del progetto (`.agent/rules/main.md`): questo piano è l'unico output, il codice lo applichi tu a mano.
 > Data: 2026-10-28 (sera). Fonti rilette: codice (`Card`, `CardSearch`, `CardController`, `DeckController`, `CollectionController`, `DeckImporter`, `TelegramController`, `ImportCardsFromSwuApiJob`, `ScanCards`, migration, viste, route, test), `test.log` (ultima run: **51 falliti, 76 passati**, 211 asserzioni) e `storage/logs/laravel-2026-10-28.log` (import in corso, pagina 22/32).

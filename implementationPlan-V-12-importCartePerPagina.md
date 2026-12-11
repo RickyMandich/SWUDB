@@ -1,6 +1,6 @@
 # Implementation plan 12 — Import carte: un job per pagina (fix della memoria esaurita)
 
-> Parte dell'indice [`implementationPlan-ricostruzioneUnlimitedDB.md`](implementationPlan-ricostruzioneUnlimitedDB.md). **Prerequisito dello Step 13.4 del piano 13** ([`implementationPlan-13-ricostruzioneDeploy.md`](implementationPlan-13-ricostruzioneDeploy.md)): il reset pulito del database richiede un import completo che finisca senza errori. Va eseguito dopo il piano 11 (pipeline di deploy) e prima del piano 13. Gli step sono numerati da 0 a 8 e non hanno una "Fase" propria: nasce come piano trasversale e lavora sul codice già consegnato dai piani 02, 03 e 09.
+> Parte dell'indice [`implementationPlan-V-ricostruzioneUnlimitedDB.md`](implementationPlan-V-ricostruzioneUnlimitedDB.md). **Prerequisito dello Step 13.4 del piano 13** ([`implementationPlan-13-ricostruzioneDeploy.md`](implementationPlan-13-ricostruzioneDeploy.md)): il reset pulito del database richiede un import completo che finisca senza errori. Va eseguito dopo il piano 11 (pipeline di deploy) e prima del piano 13. Gli step sono numerati da 0 a 8 e non hanno una "Fase" propria: nasce come piano trasversale e lavora sul codice già consegnato dai piani 02, 03 e 09.
 > Assorbe le voci aperte 5.5.6–5.5.8 del piano 03 (vedi `todo.md`).
 > Regola del progetto (`.agent/rules/main.md`): questo piano è l'unico output, il codice lo applichi tu a mano.
 

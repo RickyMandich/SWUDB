@@ -1,6 +1,6 @@
 # Implementation plan 03 — Ricostruzione UnlimitedDB · Fase 5: log errori scan (rifiniture e correzioni)
 
-> Parte dell'indice [`implementationPlan-ricostruzioneUnlimitedDB.md`](implementationPlan-ricostruzioneUnlimitedDB.md).
+> Parte dell'indice [`implementationPlan-V-ricostruzioneUnlimitedDB.md`](implementationPlan-V-ricostruzioneUnlimitedDB.md).
 > Stato (verificato sul codice il 2026-10-04): controller, rotte, permesso, viste admin, componenti `<x-flash-message>` e `<x-badge>`, auto-lockout, Opzione (a) del job e correzioni alle email di scan (5.5.1–5.5.5) sono **già nel codice**.
 > Restano lo Step 5.5.6 (test scritti ma da confermare con `php artisan test`) e lo Step 5.5.7 (doppio `SystemError` sul download fallito, da decidere): per questo il file non è ancora `implementationPlan-V-03-...`.
 > Gli step 5.1–5.4 sotto restano come riferimento di ciò che è stato fatto.

@@ -1,6 +1,6 @@
 # Implementation plan 15 — Import carte: una sola catena di job, timeout applicato
 
-> Parte dell'indice [`implementationPlan-ricostruzioneUnlimitedDB.md`](implementationPlan-ricostruzioneUnlimitedDB.md). Correzione trovata sul primo reimport completo in produzione (Step 13.4 del piano 13). Data: 2026-11-25.
+> Parte dell'indice [`implementationPlan-V-ricostruzioneUnlimitedDB.md`](implementationPlan-V-ricostruzioneUnlimitedDB.md). Correzione trovata sul primo reimport completo in produzione (Step 13.4 del piano 13). Data: 2026-11-25.
 > Va applicato e rilasciato **prima** della prima scansione automatica (lunedì 2026-11-30 00:00) e preferibilmente prima del cutover.
 
 ## Problema (dati reali del 2026-11-25, VM Oracle da 1 GB)

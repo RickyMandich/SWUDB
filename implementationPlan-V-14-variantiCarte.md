@@ -1,6 +1,6 @@
 # Implementation plan 14 — Varianti delle carte e Set Promozionali (una sola carta in lista, tutte le versioni a DB, divisione stile SWUDB)
 
-> Parte dell'indice [`implementationPlan-ricostruzioneUnlimitedDB.md`](implementationPlan-ricostruzioneUnlimitedDB.md). Lavora sul codice già consegnato dai piani 05 (catalogo), 07 (mazzi), 08 (collezione), 10 (API) e 12 (import per pagina).
+> Parte dell'indice [`implementationPlan-V-ricostruzioneUnlimitedDB.md`](implementationPlan-V-ricostruzioneUnlimitedDB.md). Lavora sul codice già consegnato dai piani 05 (catalogo), 07 (mazzi), 08 (collezione), 10 (API) e 12 (import per pagina).
 > **Va eseguito prima dello Step 13.4 del piano 13** ([`implementationPlan-13-ricostruzioneDeploy.md`](implementationPlan-13-ricostruzioneDeploy.md)): il reset pulito e il reimport completo devono già importare anche le varianti e i set promozionali.
 > Regola del progetto (`.agent/rules/main.md`): questo piano è l'unico output, il codice lo applichi tu a mano.
 > Data: 2026-10-28. Aggiornato dopo l'analisi del log reale `storage/logs/laravel-2026-10-28.log` (103 pagine complete scansionate) e la consultazione della struttura dei set di SWUDB ([`swudb.com/sets`](https://swudb.com/sets)).

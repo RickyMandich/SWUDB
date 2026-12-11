@@ -1,6 +1,6 @@
 # Implementation plan 04 — Ricostruzione UnlimitedDB · Fase 6: admin espansioni e rotazioni
 
-> Parte dell'indice [`implementationPlan-ricostruzioneUnlimitedDB.md`](implementationPlan-ricostruzioneUnlimitedDB.md).
+> Parte dell'indice [`implementationPlan-V-ricostruzioneUnlimitedDB.md`](implementationPlan-V-ricostruzioneUnlimitedDB.md).
 > Dalla vecchia versione: "creare pagina admin di gestione espansioni e rotazioni". Serve perché `rotation`, `legal_date`, `confirmed` e `group_main_expansion` sono dati
 > curati a mano da un admin (il job di import crea le espansioni nuove con valori approssimativi, `confirmed = false`).
 >

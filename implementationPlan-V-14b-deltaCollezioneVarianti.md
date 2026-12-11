@@ -2,7 +2,7 @@
 
 > **Sostituito dal 2026-10-29 da [`implementationPlan-14-variantiCarte-Correzione.md`](implementationPlan-14-variantiCarte-Correzione.md)** (Step 5). Questo file resta come storico.
 
-> Parte dell'indice [`implementationPlan-ricostruzioneUnlimitedDB.md`](implementationPlan-ricostruzioneUnlimitedDB.md). Nasce dalla nota dell'utente nello Step 2.5 di [`implementationPlan-14-variantiCarte.md`](implementationPlan-14-variantiCarte.md).
+> Parte dell'indice [`implementationPlan-V-ricostruzioneUnlimitedDB.md`](implementationPlan-V-ricostruzioneUnlimitedDB.md). Nasce dalla nota dell'utente nello Step 2.5 di [`implementationPlan-14-variantiCarte.md`](implementationPlan-14-variantiCarte.md).
 > **Prerequisito**: Step 1 e 2 di [`implementationPlan-14a-correzioniVarianti.md`](implementationPlan-14a-correzioniVarianti.md) (senza l'import di `Builder` in `Card` e senza `DeckController::show` ripristinato le pagine dei mazzi non rispondono), e le migration del piano 14 (colonna `cards.original_card_id`).
 > Regola del progetto (`.agent/rules/main.md`): questo piano è l'unico output, il codice lo applichi tu a mano.
 > Data: 2026-10-28.

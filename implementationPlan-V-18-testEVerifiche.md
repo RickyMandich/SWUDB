@@ -1,6 +1,6 @@
 # Implementation plan 18 — Test mancanti e verifiche rimaste
 
-> Parte dell'indice [`implementationPlan-ricostruzioneUnlimitedDB.md`](implementationPlan-ricostruzioneUnlimitedDB.md). Data: 2026-12-10.
+> Parte dell'indice [`implementationPlan-V-ricostruzioneUnlimitedDB.md`](implementationPlan-V-ricostruzioneUnlimitedDB.md). Data: 2026-12-10.
 
 ## In parole semplici
 Raccoglie i punti rimasti aperti nei piani già chiusi: test che non sono mai stati scritti e controlli mai fatti.

@@ -1,6 +1,6 @@
 # Implementation plan 01 — Ricostruzione UnlimitedDB · Fase 9a: `TelegramService` (bloccante per lo scan)
 
-> Parte dell'indice [`implementationPlan-ricostruzioneUnlimitedDB.md`](implementationPlan-ricostruzioneUnlimitedDB.md). **Primo piano da eseguire.**
+> Parte dell'indice [`implementationPlan-V-ricostruzioneUnlimitedDB.md`](implementationPlan-V-ricostruzioneUnlimitedDB.md). **Primo piano da eseguire.**
 > Il webhook e le notifiche (Step 9.3 e 9.6) stanno in [`implementationPlan-09-ricostruzioneBotTelegramWebhook.md`](implementationPlan-09-ricostruzioneBotTelegramWebhook.md).
 >
 > **Perché per primo**: `ImportCardsFromSwuApiJob::handle()` ha `TelegramService` nella firma e `App\Services\TelegramService` non esiste. Il job (quindi `cards:scan`, lo scheduler del lunedì e

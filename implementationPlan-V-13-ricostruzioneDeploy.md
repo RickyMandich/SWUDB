@@ -1,6 +1,6 @@
 # Implementation plan 13 — Ricostruzione UnlimitedDB · Fase 13: messa in produzione (scambio degli ambienti)
 
-> Parte dell'indice [`implementationPlan-ricostruzioneUnlimitedDB.md`](implementationPlan-ricostruzioneUnlimitedDB.md). **Ultimo piano da eseguire.**
+> Parte dell'indice [`implementationPlan-V-ricostruzioneUnlimitedDB.md`](implementationPlan-V-ricostruzioneUnlimitedDB.md). **Ultimo piano da eseguire.**
 > **Prerequisiti**: [`implementationPlan-V-10-ricostruzioneApiPubblica.md`](implementationPlan-V-10-ricostruzioneApiPubblica.md) chiuso (completato il 2026-10-26, Step 11.5.8 compreso), [`implementationPlan-V-14-variantiCarte.md`](implementationPlan-V-14-variantiCarte.md) chiuso (2026-11-24: import completo di originali e varianti provato in locale, 10.801 carte), [`implementationPlan-V-12-importCartePerPagina.md`](implementationPlan-V-12-importCartePerPagina.md) applicato (completato il 2026-10-27: import completo di 3135 carte, 0 problemi, picco 80 MB; serve allo Step 13.4) e
 > [`implementationPlan-V-11-githubActionBuildGhcr.md`](implementationPlan-V-11-githubActionBuildGhcr.md) applicato (pipeline `new` → ghcr.io → VM funzionante sul sito di test: **completato il 2026-10-26**, rollback compreso).
 > Dal 2026-11-15 la regola `.agent/rules/main.md` non c'è più: il codice (compose, nginx, `.env.example`) può applicarlo anche l'agente. Lo Step 13.1 è stato applicato nella repo il 2026-11-24 (13.1.2–13.1.4); restano 13.1.1 sulla VM, da fare **prima** del push, e 13.1.5.

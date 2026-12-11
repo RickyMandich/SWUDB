@@ -1,6 +1,6 @@
 # Implementation plan 11 — Ricostruzione UnlimitedDB · Fase 12: build dell'immagine su GitHub Actions (ghcr.io) e deploy con pull sulla VM
 
-> Parte dell'indice [`implementationPlan-ricostruzioneUnlimitedDB.md`](implementationPlan-ricostruzioneUnlimitedDB.md). Ex piano trasversale `githubActionBuildGhcr`, numerato 11 il 2026-10-19: va eseguito **prima** del piano 13 ([`implementationPlan-13-ricostruzioneDeploy.md`](implementationPlan-13-ricostruzioneDeploy.md)), che porta il sito in produzione usando questa pipeline.
+> Parte dell'indice [`implementationPlan-V-ricostruzioneUnlimitedDB.md`](implementationPlan-V-ricostruzioneUnlimitedDB.md). Ex piano trasversale `githubActionBuildGhcr`, numerato 11 il 2026-10-19: va eseguito **prima** del piano 13 ([`implementationPlan-13-ricostruzioneDeploy.md`](implementationPlan-13-ricostruzioneDeploy.md)), che porta il sito in produzione usando questa pipeline.
 > Riguarda il branch `new` e il sito di test <https://unlimiteddb-test.mandich.dev> (che con il piano 13 diventa `unlimiteddb.mandich.dev`).
 > Regola del progetto (`.agent/rules/main.md`): questo piano è l'unico output, il codice (workflow, compose, script, hook) lo applichi tu a mano.
 
