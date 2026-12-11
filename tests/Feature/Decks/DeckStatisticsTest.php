@@ -123,3 +123,13 @@ test('statistics calculate cost curve by type and power health by cost', functio
     $rarities = $response->viewData('rarityStats');
     expect($rarities)->toBeArray();
 });
+
+test('the cost curve toggles receive their data, not the raw blade directive', function () {
+    $user = User::factory()->create(['name' => 'carla']);
+    $deck = makeDeck($user, [[makeCard(), 2]]);
+
+    $this->get(route('decks.show', [$user->name, $deck->name]))
+        ->assertOk()
+        ->assertSee('deckCostCurveManager(', false)
+        ->assertDontSee('@js(', false);
+});

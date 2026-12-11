@@ -141,7 +141,7 @@
   - [x] 7.3.4 Twin Suns: l'allineamento dei leader non richiede nessuna colonna nuova (il TODO del piano è superato): `Card::secondaryAspect()` restituisce l'aspetto Eroismo/Malvagità e il validator dà errore se i due leader ne hanno due diversi (stesso aspetto, uno solo o nessuno = legale). Step 7.3.4 del piano riscritto di conseguenza (2026-10-09)
 - [x] 7.4 `DeckFormatValidatorFactory`
 - [x] 7.5 `DeckPolicy` (`view` accetta anche gli ospiti; scoperta in automatico da Laravel)
-  - [ ] 7.5bis Test Pest dei validator (nessun test sui mazzi esiste ancora): carte contate per copie, leader/base mancanti (nessuna eccezione senza base), rotazione di Premier, aspetti secondari di Twin Suns nei quattro casi
+  - [x] 7.5bis Test Pest dei validator (piano 18, Step 1, 2026-12-10)
   - [x] 7.5ter `'JTL24'` (Data Vault) è scritto a mano nei tre validator: deciso il 2026-10-27 di lasciarlo così per ora
 
 ## 07 — Mazzi, pagine (Fase 7b) ✅ `implementationPlan-V-07-ricostruzioneMazziPagine.md` (applicato; stato riletto sul codice il 2026-10-19: restano solo le verifiche a mano e i punti segnati sotto)
@@ -157,24 +157,26 @@
   - [x] 7.6.5.3 (applicato: `$isLatest`, avviso di sola lettura, "Modifica mazzo" solo sull'ultima versione, pulsanti "Esporta TXT"/"Esporta JSON"; il link "Statistiche" non serve più: le statistiche sono incorporate a fondo pagina e la rotta `decks.statistics` rimanda a `#statistiche`) `show`: `$isLatest`, avviso di sola lettura sulle versioni precedenti, "Modifica mazzo" solo sull'ultima, link "Statistiche" con la versione, pulsanti di export
   - [x] 7.6.5.4 (applicato: nell'header di `decks/index`, accanto a "Nuovo mazzo") Pulsante "Importa mazzo" in `decks/index`
   - [x] 7.6.5.5 Decisioni: `<x-deck-card-row>` rimandato al piano 08 (Step 8.3.4), riga inline in `edit`; validazione di formato sempre informativa
-- [ ] 7.6.7 (applicato, solo verifica manuale 7.6.7.4) Lista mazzi: copertina con leader e base sovrapposti (richiesta del 2026-10-11): componente `resources/views/components/deck-cover.blade.php` (leader davanti, base dietro spostata del 25% in alto e a destra; Twin Suns = metà sinistra dei due leader affiancate), `decks/index` con una sola colonna "Leader / Base" (`colspan` 5). Nella lista sostituisce la cella base di 7.6.5.1; `show` usa ancora `->first()`
+- [x] 7.6.7 (applicato e verificato il 2026-12-10) Lista mazzi: copertina con leader e base sovrapposti (richiesta del 2026-10-11): componente `resources/views/components/deck-cover.blade.php` (leader davanti, base dietro spostata del 25% in alto e a destra; Twin Suns = metà sinistra dei due leader affiancate), `decks/index` con una sola colonna "Leader / Base" (`colspan` 5). Nella lista sostituisce la cella base di 7.6.5.1; `show` usa ancora `->first()`
   - [x] 7.6.7.1 Componente `<x-deck-cover>` (fatto; scostamento dal piano: la base sta dietro in alto a sinistra e il leader davanti in basso a destra; Twin Suns riconosciuto da `leaders->count() >= 2`, placeholder "Nessun leader."/"Nessuna base.")
   - [x] 7.6.7.2 `decks/index.blade.php`: intestazione e riga con `<x-deck-cover :deck="$deck" />`
-  - [ ] 7.6.7.4 Verifica a mano su `/mazzi` (Premier/Eternal, Twin Suns, senza base, senza leader, tema scuro, mobile)
+  - [x] 7.6.7.4 Verifica su `/mazzi` (Premier/Eternal, Twin Suns, senza base, senza leader, tema scuro, mobile): piano 18, Step 3, 2026-12-10, con browser automatico e dati di prova
 - [x] 7.6.6 (applicato dall'utente il 2026-10-12) Ricerca carte nella pagina di modifica (oggi `decks/edit` non permette di aggiungere nessuna carta: c'è solo un commento): rotta `decks.search-cards`, `DeckController::searchCards` (JSON, `CardSearch`, max 20 risultati, solo tipi da mazzo), `edit.blade.php` completo con componente Alpine `deckEditor` (leader e base sostituiti al cambio) e avviso `import-warnings`
-- [ ] 7.6.6bis Ricerca carte dell'editor con `<x-cards-filter>`, paginata (30), e avviso di modifiche non salvate (richiesta del 2026-10-12; da applicare nell'ordine 1 → 5)
+- [x] 7.6.6bis Ricerca carte dell'editor con `<x-cards-filter>`, paginata (30), e avviso di modifiche non salvate (richiesta del 2026-10-12; da applicare nell'ordine 1 → 5)
   - [x] 7.6.6bis.1 `CardSearch::FILTER_KEYS` e `CardSearch::filterOptions()` (opzioni e limiti del filtro); `CardController::index` li usa (refactor puro, `/carte` invariata) e perde i `use` di `Aspect`, `CardTrait`, `Expansion`
   - [x] 7.6.6bis.2 `cards-filter` incorporabile: prop `embedded` e `open`, `{{ $attributes }}` sul `<form>`, "Azzera" come pulsante con evento `cards-filter-reset` ascoltato da `range-slider` e `multi-datalist`
   - [x] 7.6.6bis.3 `DeckController::edit` passa le opzioni del filtro (tipi solo da mazzo); `searchCards` con tutti i filtri di `/carte`, `nome` non più obbligatorio, `paginate(30)`, risposta `{data, current_page, last_page, total}`
   - [x] 7.6.6bis.4 `decks/edit`: `x-data` sul `<div>` esterno, card "Aggiungi carte" con `<x-cards-filter>` fuori dal form del mazzo, risultati scorrevoli, "N di TOT carte", "Carica altre carte"; `search(form)` con `FormData` e `criteria`
   - [x] 7.6.6bis.5 `beforeunload` in `deckEditor` (`snapshot()`, `dirty`, `init()`, `submitting` da `@submit` sul form di salvataggio) e indicatore "Modifiche non salvate"
-  - [ ] 7.6.6bis.6 Verifica a mano (`/carte` com'era, filtri nell'editor, più di 30 risultati, Azzera, avviso su chiusura/link, nessun avviso dopo il salvataggio)
+  - [x] 7.6.6bis.6 Verifica (filtri nell'editor, più di 30 risultati, Azzera, avviso su chiusura/link, nessun avviso dopo il salvataggio): piano 18, Step 3, 2026-12-10
 - [x] 7.6.6ter Bug da verificare (rilevato rileggendo il codice il 2026-10-19): `DeckController::searchCards` usa `Card::with('aspect')`, ma `Card` ha solo la relazione `aspects()`; con almeno un risultato l'eager load dovrebbe lanciare un'eccezione (relazione inesistente) e i test 'card search paginates by 30...' e 'card search applies the catalogue filters' di `DeckPagesTest` dovrebbero fallire. Correzione: `Card::with('aspects')` (serve anche per `aspect_order_key`). Risolto, non era più un bug: `DeckController::searchCards` usa già `Card::with('aspects')` (riletto il 2026-10-26) e i test di `DeckPagesTest` passano tutti
 - [ ] 7.7 (applicato, resta solo 7.7.0bis) Export/Import mazzi (formati ripresi dalla vecchia SWUDB: JSON ufficiale `{ESP}_{numero}`, TXT a sezioni, link swudb.com)
   - [x] 7.7.1 `DeckExporter` (`toText`, `toJson`)
   - [x] 7.7.2 `DeckImporter` (`fromContent` JSON/TXT, `fromUrl`; fail-soft con `notFound`, sideboard ignorata, solo https e host pubblici, nessun redirect; i tre casi limite dell'URL: host non raggiungibile, redirect, content-type inatteso)
   - [x] 7.7.3 (rotte `decks.export` `/mazzo/{utente}/{mazzo}/esporta/{txt|json}/{versione?}`, `decks.import` e `decks.import.store` su `/mazzi/importa`; vista `decks/import` con tab file/URL) `DeckController::export` + rotta `decks.export`; `DeckImportController` + rotte `decks.import`/`decks.import.store` + vista `decks/import`
-  - [ ] 7.7.0bis Da verificare su un export reale: chiave `secondleader` (Twin Suns) e `secondLeader` nel JSON nativo di swudb.com; id con o senza zeri iniziali
+  - [ ] 7.7.0bis → piano 18, Step 4
+    - [x] File esportato da swudb.com (Twin Suns, 2026-12-11): chiave `secondleader` giusta, id a 3 cifre; `DeckExporter` ora scrive anche lui 3 cifre; test aggiunto
+    - [ ] Chiave `secondLeader` nel JSON nativo (import da link): serve il link di un mazzo Twin Suns
   - Limite noto: i nomi in DB sono in italiano, quindi l'import TXT per nome funziona solo con file esportati da questo sito; per file con nomi inglesi si usa il JSON (id)
 - [x] Modifica fuori piano (rilevata il 2026-10-19): copia di un mazzo visibile come nuovo mazzo privato dell'utente loggato (`POST /mazzi/copia/{utente}/{mazzo}/{versione?}`, `decks.copy`, `DeckController::copy`; nome `copia di <nome>` con suffisso `(2)`, `(3)`... se esiste già, versione 1); pulsante "Copia come nuovo mazzo" in `decks/show` per chi non può modificare il mazzo o guarda una versione vecchia; coperta da `DeckPagesTest`
 - [x] 7.8 Statistiche mazzo incorporate e migliorie UI show/edit:
@@ -203,12 +205,12 @@
   - [x] 8.3.4.4 Verifica a mano (checklist nel piano), fatta dall'utente il 2026-10-17
   - [x] 8.3.4bis `\Log::debug` tolto da `components/badge.blade.php` dall'utente (2026-10-17, verificato sul codice); storico: scriveva una riga di log per ogni badge renderizzato
 
-- [ ] Test Pest di `CollectionController` e `DeckGapCalculator` (non previsti dal piano; nessun file di test esiste, verificato il 2026-10-19)
+- [x] Test Pest di `CollectionController` (piano 18, Step 2, 2026-12-10) (`DeckGapCalculator` è già coperto dal piano 14b)
 
 ## 09 — Bot Telegram, webhook (Fase 9b) ✅ `implementationPlan-V-09-ricostruzioneBotTelegramWebhook.md`
 - [x] 9.3 Controller, rotta, esenzione CSRF in `bootstrap/app.php`, registrazione webhook via curl (applicato e verificato sul codice il 2026-10-18; `setWebhook` ha risposto ok). Nota: `routes/web.php` richiede `use App\Http\Controllers\TelegramController;`, che lo snippet del piano non riportava (aggiunto dall'utente)
 - [x] 9.6 `NotifyAdminJob` (creato; nessun codice lo mette ancora in coda)
-- [ ] 9.7 Test Pest di `TelegramController` (secret errato/assente → 403, `/scan` da chat non admin, `/search` senza risultati e con fallback sul link) con `Http::fake`: non previsto dal piano, opzionale
+- [x] 9.7 Test Pest di `TelegramController` (secret errato/assente → 403, `/scan` da chat non admin, `/search`) con `Http::fake` (piano 17, Step 4, 2026-12-10)
 
 ## 10 — API pubblica (Fase 11) ✅ `implementationPlan-V-10-ricostruzioneApiPubblica.md` (rinominato il 2026-10-26)
 - [x] 11.1 Sanctum (`install:api`): `laravel/sanctum` in `composer.json`, `config/sanctum.php`, `routes/api.php` registrato in `bootstrap/app.php`, migration `2026_10_19_093052_create_personal_access_tokens_table` (verificato sul codice il 2026-10-19; l'esecuzione di `migrate` non è verificata)
@@ -217,7 +219,7 @@
 - [x] 11.4 API Resources (`CardResource`, `DeckResource`; quest'ultima espone anche `version`)
 - [x] 11.5 Test Pest dell'API (`tests/Feature/Api/PublicApiTest.php`): file scritto (14 test, Step 11.5.1–11.5.5); ultima esecuzione (2026-10-26) 14 su 14 verdi dopo 11.5.8; 11.5.6: esito di `composer test` annotato nel README (2026-10-26), piano rinominato in `implementationPlan-V-10-ricostruzioneApiPubblica.md` (2026-10-26); 11.5.7 (errori sempre in JSON sotto `/api`) è opzionale
   - [x] 11.5.8 (applicato dall'utente il 2026-10-26, verificato sul codice e dalla suite: 111 passati; `aspectOrderKey()` presente con i due rami per driver. Il blocco `orderByRaw` duplicato in `applyDefaultOrder()` è stato tolto dall'utente il 2026-10-26) Storico: Bug `CardBuilder::applyDefaultOrder()`: SQL solo MariaDB (`GROUP_CONCAT ... ORDER BY ... SEPARATOR`, `LPAD`) che SQLite dei test non capisce; correzione nel piano 10 (metodo `aspectOrderKey()` con ramo per driver). Da applicare nel codice, poi rilanciare la suite intera. Confermato dal log del 2026-10-23: la stessa causa fa fallire 26 test in tutto (`PublicApiTest` 7, `DeckPagesTest` 4: 'removing a card detaches it', 'card search paginates by 30', 'card search applies the catalogue filters', 'a logged user imports a json file'; `CardSearchTest` 7, `DeckExporterTest` 1, `DeckImporterTest` 7), quindi la correzione sblocca quasi tutta la suite
-- [ ] 11.3 Endpoint autenticati con token Sanctum: rimandato (non necessario al day 1). `User` non ha ancora il trait `HasApiTokens`
+- 11.3 Endpoint autenticati con token Sanctum: spostato nel backlog (deciso il 2026-12-10). `User` non ha ancora il trait `HasApiTokens`
 
 ## 11 — Build su GitHub Actions (Fase 12) ✅ `implementationPlan-V-11-githubActionBuildGhcr.md` (completato il 2026-10-26; comprende le fix di produzione al compose già applicate)
 - [x] Deploy automatizzato del branch `laravel` (vecchia SWUDB): merge → la pipeline fa il resto. Per il branch `new` la pipeline è `.github/workflows/deploy-unlimiteddb.yml`, aggiunta da questo piano (2026-10-26)
@@ -251,19 +253,19 @@
 - [x] Step 7 verifica con un import completo in locale (`memoria_picco_mb` piatto, una sola mail con elenco di 100 carte; prova della ripresa). Evidenza nel log del 2026-10-27: scan `93953789-…` terminato alle 23:05:25, 32 pagine, **3135 carte elaborate, 3135 nuove, 0 problemi**, picco di memoria 80 MB all'ultima pagina (sotto il limite `--memory=100` del worker). Mail con l'elenco delle carte e ripresa con `--page=N` provate dall'utente (2026-10-27)
 - [x] Step 8 README, `todo.md`, indice e rinomina in `implementationPlan-V-12-importCartePerPagina.md` (2026-10-27); chiude 5.5.6–5.5.8 del piano 03
 
-## 13 — Messa in produzione, scambio degli ambienti (Fase 13) `implementationPlan-13-ricostruzioneDeploy.md` (ex piano 12, rinumerato il 2026-10-26)
-- [ ] 13.1 Host parametrico: `SITE_HOST` nel `.env` della VM e nel compose, `server_name _;` in nginx, `.env.example` (2026-11-24: 13.1.2–13.1.4 applicati nella repo, compose, nginx e `.env.example`, **non ancora pushati**; restano 13.1.1 sul `.env` della VM, da fare prima del push, e la verifica 13.1.5)
-- [ ] 13.2 Rilevamento sulla VM (conferma dei nomi letti dalla repo `PROJECT/SWUDB`: router `SWUDB`, subnet 172.23.0.0/24, DB `my_swudb`, nessun worker; cron sul vecchio sito; `TELEGRAM_MESSAGE_PREFIX` diverso nei due `.env`; DNS di `unlimiteddb-old`)
-- [ ] 13.3 Backup (dump dei due database, `.env`, storage del vecchio sito)
-- [ ] 13.4 Reset pulito del nuovo sito (deciso il 2026-10-21): `migrate:fresh --seed --force`, immagini cancellate, reimport completo con `cards:scan`, verifiche e **espansioni da confermare a mano** da `/admin/espansioni` (senza `confirmed` nessun mazzo Premier è valido); prerequisiti: `SEED_ADMIN_*` nel `.env` della VM e `implementationPlan-V-12-importCartePerPagina.md` applicato e provato (fatto il 2026-10-27); il reimport comprende anche le varianti (piano 14): attese 10.801 carte (3278 originali e 7523 varianti), circa 109 pagine in due fasi (memoria esaurita dopo ~180 pagine, 2026-10-18). Utenti e mazzi del vecchio sito **non** migrati (eventuali utenti a mano in futuro)
-- [ ] 13.5 Cutover: Action vecchia off → vecchio su `unlimiteddb-old` → nuovo su `unlimiteddb` → webhook Telegram
-- [ ] 13.6 Verifica post-cutover (webhook, coda, scan schedulato, immagini, icone, mail, vecchio sito)
-- [ ] 13.7 Rollback (solo routing, database invariati)
-- [ ] 13.8 Dismissione del vecchio sito (dopo qualche settimana)
-- [ ] 13.9 README, `todo.md`, indice e rinomina del piano in `implementationPlan-V-13-ricostruzioneDeploy.md`
+## 13 — Messa in produzione, scambio degli ambienti (Fase 13) ✅ `implementationPlan-V-13-ricostruzioneDeploy.md` (cutover del 2026-11-25, chiuso il 2026-12-10)
+- [x] 13.1 Host parametrico: `SITE_HOST` nel `.env` della VM e nel compose, `server_name _;` in nginx, `.env.example` (2026-11-24: 13.1.2–13.1.4 applicati nella repo, compose, nginx e `.env.example`, **non ancora pushati**; restano 13.1.1 sul `.env` della VM, da fare prima del push, e la verifica 13.1.5)
+- [x] 13.2 Rilevamento sulla VM (conferma dei nomi letti dalla repo `PROJECT/SWUDB`: router `SWUDB`, subnet 172.23.0.0/24, DB `my_swudb`, nessun worker; cron sul vecchio sito; `TELEGRAM_MESSAGE_PREFIX` diverso nei due `.env`; DNS di `unlimiteddb-old`)
+- [x] 13.3 Backup (dump dei due database, `.env`, storage del vecchio sito)
+- [x] 13.4 Reset pulito del nuovo sito (deciso il 2026-10-21): `migrate:fresh --seed --force`, immagini cancellate, reimport completo con `cards:scan`, verifiche e **espansioni da confermare a mano** da `/admin/espansioni` (senza `confirmed` nessun mazzo Premier è valido); prerequisiti: `SEED_ADMIN_*` nel `.env` della VM e `implementationPlan-V-12-importCartePerPagina.md` applicato e provato (fatto il 2026-10-27); il reimport comprende anche le varianti (piano 14): attese 10.801 carte (3278 originali e 7523 varianti), circa 109 pagine in due fasi (memoria esaurita dopo ~180 pagine, 2026-10-18). Utenti e mazzi del vecchio sito **non** migrati (eventuali utenti a mano in futuro)
+- [x] 13.5 Cutover: vecchio su `unlimiteddb-old` → nuovo su `unlimiteddb` → webhook Telegram. La Action del branch `laravel` resta attiva per scelta: quel branch punta già a `unlimiteddb-old`
+- [x] 13.6 Verifica post-cutover (confermata dall'utente il 2026-12-10)
+- 13.7 Rollback: non servito (procedura nel piano)
+- 13.8 Dismissione del vecchio sito: per ora resta su `unlimiteddb-old` per legacy (2026-12-10), nel backlog
+- [x] 13.9 README, `todo.md`, indice e rinomina del piano (2026-12-10)
 
 ## 14 — Varianti delle carte e Set Promozionali ✅ (chiuso il 2026-11-24, Step 7 assorbito dal 13.4) `implementationPlan-V-14-variantiCarte.md` (aggiornato il 2026-10-28 con divisione promo stile SWUDB; **Step 1–5 applicati il 2026-10-28 ma con errori**: suite a 51 falliti e 76 passati, pagine dei mazzi in 500; correzioni in 14a e 14b qui sotto; storico, chiuso il 2026-11-24)
-- [ ] Step 0 Verifica preliminare dell'API (facoltativa)
+- Step 0 Verifica preliminare dell'API (facoltativa): superata dall'import completo
 - [x] Step 1 Schema e modelli, applicati: migration `2026_10_28_170709_add_variants_and_drop_collection_variant` (`original_card_id`, `variant_type`, `variant_code`, indice normale su `expansion`+`number`, `collection_cards` senza `variant` con unique `(user_id, card_id)`; `cards.id` resta `VARCHAR(20)`, nessun suffisso cid), `Card` (`originalCard()`, `variants()`, `originals()`), `Expansion` (`mainExpansion()`, `subExpansions()`). Da correggere con 14a: manca `use Illuminate\Database\Eloquent\Builder;` in `Card.php` (TypeError su `originals()`, causa della maggior parte dei test rossi) e nella migration manca `dropUnique(['expansion', 'number'])`
 - [x] Step 2 (applicati 2.1, 2.3, 2.4, 2.5 con due `+` residui nella vista collezione, 2.6; 2.2 invariato per scelta: `/nuove-uscite` mostra tutte le carte, varianti comprese; 2.5 `DeckGapCalculator` con somma delle varianti: piano 14b, da applicare) Liste solo originali e compatibilità mazzi: `CardSearch` (`apply`, `filterOptions`, `getBounds`), `CardController::newReleases`, `TelegramController`, validazione mazzi e collezione (`whereNull('original_card_id')`), `DeckImporter` con supporto a codici SWUDB (`SOROP_1`, `SORPR_2` ecc.) e riconduzione all'originale; controllo punti non letti (2.8)
 - [x] Step 3 (3.2 e 3.3 applicati; **3.1 applicato per errore in `DeckController::show`** al posto di `CardController::show`, le pagine dei mazzi danno 500: 14a Step 2) Scheda carta e API: `CardController::show` (variante → redirect 301 all'originale), sezione "Altre versioni" in `cards/show` con badge espansione/tipo, `CardResource` (`variant_type`, `variant_code`, `original`, `variants`) e `Api\CardController::show`
@@ -275,7 +277,7 @@
 - Fuori piano, da decidere: ristampe (`reprintOf`) ancora doppie in lista; badge "N versioni" su `<x-card>`; `sort[0]=id:asc` nell'API (il collegamento `collection_cards.variant` → carte-variante è stato risolto nello Step 2.5: ogni versione è una riga di collezione)
 - Import locale in corso (scan `b5170eb9`, pagina 22/32 alle 19:33 del 2026-10-28) col **job della versione precedente** (nei log manca "Fase"): DB da considerare provvisorio, vedi 14a Step 8; il reset pulito di 13.4 lo rifarà
 
-## 14-Correzione — `implementationPlan-14-variantiCarte-Correzione.md` (2026-10-29: riunisce 14a e 14b, che restano come storico). Già fatti dall'utente: import `Builder` in `Card`, `show()` nei controller giusti, `use` in `CardVariantsTest`, `+` tolti dalla vista; unico `(expansion, number)` mantenuto per scelta (niente `dropUnique`). Restano: `cards:scan --phase` passato al job, default di `$phase`, `fakeVariantEntry()` e adeguamento dei test 'pagina'/'riprende', test nuovi, `DeckGapCalculator` con varianti, `down()` della migration senza `unique`, verifica suite. Elenco storico di 14a:
+## 14-Correzione ✅ `implementationPlan-V-14-variantiCarte-Correzione.md` (2026-10-29: riunisce 14a e 14b, che restano come storico). Già fatti dall'utente: import `Builder` in `Card`, `show()` nei controller giusti, `use` in `CardVariantsTest`, `+` tolti dalla vista; unico `(expansion, number)` mantenuto per scelta (niente `dropUnique`). Restano: `cards:scan --phase` passato al job, default di `$phase`, `fakeVariantEntry()` e adeguamento dei test 'pagina'/'riprende', test nuovi, `DeckGapCalculator` con varianti, `down()` della migration senza `unique`, verifica suite. Elenco storico di 14a:
 - [x] Step 1 `Card.php`: `use Illuminate\Database\Eloquent\Builder;`
 - [x] Step 2 Ripristino di `DeckController::show` e `CardController::show` (con redirect 301 delle varianti)
 - [x] Step 3 `cards:scan --phase` passato al job (con validazione del valore)
@@ -283,7 +285,7 @@
 - [x] Step 5 Unico `(expansion, number)`: nuova migration (o `dropUnique` nella migration applicata prima di `migrate:fresh`) e `down()` coerente
 - [x] Step 6 Vista `collection/index`: due `+` rimasti
 - [x] Step 7 Test: `fakeVariantEntry()`, 'pagina' (3 richieste), 'riprende' (solo fase originali), 3 test nuovi (`--phase`, fase sconosciuta, job senza `phase`), `use` in `CardVariantsTest`; suite verde da host
-- [ ] Step 8 Import locale: lasciar finire gli originali o riprendere con `--page=N` dopo il riavvio del worker; verifica dei segnalini fuori da `T*`
+- [x] Step 8 Import locale: superato dal reimport completo del 2026-11-15
 - [x] Step 9 (suite a 134 passati il 2026-11-15, README riallineato il 2026-11-15, piano rinominato) Verifica finale, README riallineato (solo a codice funzionante), rinomina in `implementationPlan-V-14a-correzioniVarianti.md`
 
 ## 14b — Carte mancanti con varianti `implementationPlan-14b-deltaCollezioneVarianti.md` (scritto il 2026-10-28)
@@ -293,7 +295,7 @@
 
 ## Debito tecnico trovato il 2026-10-03 (confronto codice/piani, senza piano dedicato)
 - [X] `TelegramService`: il prefisso dei messaggi è configurabile (`TELEGRAM_MESSAGE_PREFIX`, default vuoto); impostare `"dev: "` solo negli `.env` di sviluppo/test
-- [ ] Seeder admin da variabili d'ambiente: `config/seed.php` e `DatabaseSeeder` ci sono; `SEED_ADMIN_*` e `TELEGRAM_MESSAGE_PREFIX` ora sono in `.env.example` (aggiunti il 2026-11-24; `DB_QUEUE_RETRY_AFTER` il 2026-10-27, la riga `$user->save();` inutile è già sparita); resta solo il cambio della vecchia password se l'utente esiste su un DB raggiungibile da fuori (resta nella cronologia Git)
+- [x] (password cambiata, confermato il 2026-12-10) Seeder admin da variabili d'ambiente: `config/seed.php` e `DatabaseSeeder` ci sono; `SEED_ADMIN_*` e `TELEGRAM_MESSAGE_PREFIX` ora sono in `.env.example` (aggiunti il 2026-11-24; `DB_QUEUE_RETRY_AFTER` il 2026-10-27, la riga `$user->save();` inutile è già sparita); resta solo il cambio della vecchia password se l'utente esiste su un DB raggiungibile da fuori (resta nella cronologia Git)
 - [X] `layouts/navigation.blade.php`, blocco responsive: tag di chiusura del link "Log viewer" corretto
 - [X] Scheduler in produzione: `schedule:work` come programma di `docker/supervisor/worker.conf` nel container `worker` (da verificare dopo il deploy; in dev volutamente assente, lo scan si lancia a mano)
 - [X] `docker-compose.dev.yml`: `DB_PASSWORD=${DB_PASSWORD}` ora in entrambi i servizi `app` e `worker`
@@ -328,7 +330,7 @@
 - [x] Piano 14 Step 6 chiuso il 2026-11-15: migration applicata, 1430 `SystemError` vecchi chiusi, `cards:scan --phase=variants` rilanciato; verifica con tinker: **10801 carte (3278 originali, 7523 varianti), 0 errori aperti**. I valori sono quelli attesi (76 pagine di varianti = 7523; il vecchio "10286" era un dato dell'API non più attuale)
 - [x] Piano 14 Step 7: assorbito dal 13.4 (2026-11-24: il piano 13, Step 13.4, ora riporta il totale 10.801 carte, i prerequisiti di disco e `SWU_VARIANT_IMAGES` e la query di verifica originali/varianti)
 - [x] Piano 14 Step 8 (2026-11-24): README, `todo.md`, indice aggiornati e piano rinominato in `implementationPlan-V-14-variantiCarte.md`
-- [ ] Piano 13 (messa in produzione) da 13.1 in poi, dopo il piano 14
+- [x] Piano 13 (messa in produzione) da 13.1 in poi, dopo il piano 14
 
 ## Aggiornamento 2026-11-24
 - [x] `.env.example`: aggiunti `SEED_ADMIN_NAME/EMAIL/PASSWORD`, `TELEGRAM_MESSAGE_PREFIX` e, commentata, `SITE_HOST`
@@ -336,9 +338,9 @@
 - [x] Piano 14 chiuso (Step 7 assorbito dal 13.4), file rinominato `implementationPlan-V-14-variantiCarte.md`; README e indice dei piani allineati
 - [x] Piano 13 aggiornato: totale atteso 10.801 carte, prerequisiti di disco e `SWU_VARIANT_IMAGES`, query di verifica originali/varianti, nota sulle espansioni promo
 - [x] Rilanciare la suite dopo i test nuovi del 2026-11-24 e 2026-11-25: fatto il 2026-11-26 da host, 144 passati, 1 saltato (la prova dal vivo di Telegram), nessun fallito
-- [ ] Piano 13 da 13.1.1 in poi (comandi sulla VM)
+- [x] Piano 13 da 13.1.1 in poi (comandi sulla VM)
 
-## Piano 15 — import carte: una sola catena di job `implementationPlan-15-fixCatenaDoppiaImport.md` (2026-11-25)
+## Piano 15 — import carte: una sola catena di job ✅ `implementationPlan-V-15-fixCatenaDoppiaImport.md` (2026-11-25)
 - [x] Primo reset e reimport sulla VM (scan `3a523f02`, 2026-11-25): 10801 carte (3278 originali e 7523 varianti), 0 senza fronte, 1.5 GB di immagini, nessun job fallito; 2042 errori aperti: 2041 `Duplicate entry` e 1 download (SEC-227 fronte)
 - [x] Causa trovata: la pagina 18 ha impiegato 329 s (> `retry_after` 300), la coda l'ha riassegnata e dalla pagina 19 sono partite due catene in parallelo; `pcntl` assente, quindi `--timeout` non applicato
 - [x] Step 1–3 applicati nella repo il 2026-11-25 (pushati e in produzione, `pcntl` verificato sulla VM; test da eseguire in locale): `dispatchNext()` con `Cache::add` nel job, `pcntl` nel `Dockerfile`, `$timeout` e `--timeout` a 600 (job, `worker.conf`, compose dev), `DB_QUEUE_RETRY_AFTER=720` in `.env.example`, test 'non accoda due volte la pagina successiva...'
@@ -351,13 +353,35 @@
 - [x] Telegram: webhook registrato il 2026-11-25 su `https://unlimiteddb.mandich.dev/telegram/webhook` (con `secret_token`, `allowed_updates=["message"]`); prima non ce n'era nessuno
 - [x] Telegram: ruotare il token del bot da BotFather (`/revoke`, il token è finito in chiaro in una conversazione), aggiornare `.env` di vecchio e nuovo sito, riavviare i container e controllare di nuovo `getWebhookInfo`; provare `/search` dal bot
 - [x] Cutover, resti sistemati il 2026-11-25: `APP_URL` del nuovo `.env` ora `https://unlimiteddb.mandich.dev` (container ricreati), cron `schedule:run` di `SWUDB_app` commentato, `pcntl` presente in `app` e `worker`; il vecchio sito risponde 404 su `unlimiteddb-old.mandich.dev` perché è stato fermato apposta con `docker compose down` (VM lenta; volumi e backup in `~/backup/pre-cutover-2026-11-24` intatti, per riaccenderlo: `cd ~/sites/SWUDB && docker compose up -d`)
-- [ ] `~/scripts/backup.sh` (cron del martedì 00:00) sostituito il 2026-11-26 con la versione che salta i siti non attivi (prima, con `set -e`, `SWUDB` fermo avrebbe bloccato il backup di tutti i siti); provato a mano: dump di `unlimiteddb` ok (56 MB), ma `riccardomandich` risulta saltato pur avendo il database in esecuzione, da verificare il nome del servizio nel suo compose. La Action di deploy del branch `laravel` va lasciata disattivata, altrimenti un push riaccende il vecchio sito
+- [ ] (→ piano 18, Step 5) `~/scripts/backup.sh` (cron del martedì 00:00) sostituito il 2026-11-26 con la versione che salta i siti non attivi (prima, con `set -e`, `SWUDB` fermo avrebbe bloccato il backup di tutti i siti); provato a mano: dump di `unlimiteddb` ok (56 MB), ma `riccardomandich` risulta saltato pur avendo il database in esecuzione, da verificare il nome del servizio nel suo compose. Nota sulla Action del branch `laravel`: un push riaccende il vecchio sito, ma su `unlimiteddb-old`, quindi non tocca la produzione
 - [x] 2026-11-26: `TelegramServiceTest` ha il test sul `deleteMessage` senza id e la prova dal vivo (saltata di default, `TELEGRAM_LIVE_TEST=1`) che invia un messaggio vero e lo cancella sempre in un `finally`; nessun altro test manda messaggi veri (richieste simulate); da eseguire insieme al resto della suite
 - [x] (eseguito il 2026-11-25) Dopo la chiusura in blocco degli errori con SQL: `UPDATE system_errors SET resolved_at = NOW() WHERE status = 'resolved' AND resolved_at IS NULL`
 
-## generiche
-- aggiungere nella navbar link mancanti alle route dirette
-- aggiungere pulsanti contestuali alla pagina mazzi e fixare visuale mobile
+## 16 — Menu e pagina mazzi ✅ `implementationPlan-V-16-menuEPaginaMazzi.md` (2026-12-10)
+- [x] Step 1 Link "Mazzi" e "Collezione" nel menu (desktop e mobile); amministrazione nel menu a tendina; menu a comparsa sotto `md` (768px) perché a 700px la barra si sovrapponeva al nome utente
+- [x] Step 2 Pulsanti su ogni mazzo in `/mazzi`: Vedi, Modifica (solo i propri), Copia, Carte mancanti
+- [x] Step 3 Visuale da telefono di `/mazzi` e degli header delle pagine dei mazzi
+- [x] Step 4 Test
+- [x] Fuori piano: gli interruttori della curva dei costi (Unità, Miglioria, Evento) non funzionavano, `@js` non è compilato negli attributi di un componente Blade (`decks/partials/statistics.blade.php`, test in `DeckStatisticsTest`)
+
+## 17 — Ricerca del bot ad album `implementationPlan-17-botRicercaAlbum.md`
+- [x] Step 1 `TelegramService`: album, tastiera inline, risposta ai pulsanti
+- [x] Step 2 `/search` ad album da 5 con pulsanti avanti/indietro
+- [x] Step 3 Gestione dei `callback_query` nel webhook
+- [x] Step 4 Test di `TelegramController` (provato solo con Telegram simulato)
+- [ ] Step 5 Registrare di nuovo il webhook con `callback_query` (a mano, dopo il deploy)
+
+## 18 — Test mancanti e verifiche rimaste `implementationPlan-18-testEVerifiche.md`
+- [x] Step 1 Test dei validator di formato
+- [x] Step 2 Test di `CollectionController`
+- [x] Step 3 Verifiche sulle pagine dei mazzi (i grafici non si sono potuti vedere: Chart.js arriva da CDN, non raggiungibile dall'ambiente di prova; dare un'occhiata a mano)
+- [ ] Step 4 Export reale di swudb.com (file verificato il 2026-12-11, resta l'import da link)
+- [ ] Step 5 `backup.sh` sulla VM
+
+## Aggiornamento 2026-12-10
+- [x] README, `todo.md` e indice dei piani allineati ai piani 13, 15 e 16–18
+- [ ] Rilanciare la suite sul computer di sviluppo (in cloud: 191 passati, 1 saltato, 576 asserzioni), poi commit e push su `new` (fa partire il deploy)
+
 ## Backlog (non pianificato in dettaglio)
 - Condivisione social dei mazzi
 - Tag personalizzati per i mazzi (Aggro/Control/Budget/Meta)
@@ -366,4 +390,5 @@
 - Deck-building guidato per principianti
 - Statistica probabilità ipergeometrica nelle statistiche mazzo
 - Apertura digitale dei booster pack
-- [ ] modificare ricerca da bot: ora restituisce solo la prima carta che corrisponde al nome
+- Endpoint API autenticati con token Sanctum (ex 11.3)
+- Dismissione del vecchio sito (ex 13.8)

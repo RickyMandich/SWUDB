@@ -1,0 +1,70 @@
+<?php
+
+use App\Models\CollectionCard;
+use App\Models\User;
+
+function setQuantity(User $user, string $cardId, mixed $quantity)
+{
+    return test()->actingAs($user)->patchJson(route('collection.update'), ['card_id' => $cardId, 'quantity' => $quantity]);
+}
+
+test('guests cannot open or change the collection', function () {
+    $this->get(route('collection.index'))->assertRedirect(route('login'));
+    $this->patchJson(route('collection.update'), ['card_id' => makeCard()->id, 'quantity' => 1])->assertUnauthorized();
+
+    expect(CollectionCard::count())->toBe(0);
+});
+
+test('a quantity is created, updated and removed at zero', function () {
+    $user = User::factory()->create();
+    $card = makeCard();
+
+    setQuantity($user, $card->id, 2)->assertOk();
+    expect(CollectionCard::sole()->quantity)->toEqual(2);
+
+    setQuantity($user, $card->id, 5)->assertOk();
+    expect(CollectionCard::sole()->quantity)->toEqual(5);
+
+    setQuantity($user, $card->id, 0)->assertOk();
+    expect(CollectionCard::count())->toBe(0);
+});
+
+test('invalid quantities and unknown cards are refused', function (mixed $quantity) {
+    setQuantity(User::factory()->create(), makeCard()->id, $quantity)->assertUnprocessable();
+
+    expect(CollectionCard::count())->toBe(0);
+})->with([-1, 65536, 'tre', 1.5, '']);
+
+test('an unknown card is refused', function () {
+    setQuantity(User::factory()->create(), 'XXX999', 1)->assertUnprocessable();
+});
+
+test('each user sees and changes only their own copies', function () {
+    [$alice, $bob] = User::factory()->count(2)->create();
+    $card = makeCard();
+
+    setQuantity($alice, $card->id, 3);
+    setQuantity($bob, $card->id, 1);
+    setQuantity($bob, $card->id, 0);
+
+    expect(CollectionCard::sole()->user_id)->toBe($alice->id);
+
+    $seen = $this->actingAs($bob)->get(route('collection.index'))->assertOk()->viewData('cards');
+    expect($seen->first()->collectionCards)->toHaveCount(0);
+
+    $seen = $this->actingAs($alice)->get(route('collection.index'))->assertOk()->viewData('cards');
+    expect($seen->first()->collectionCards->sole()->quantity)->toEqual(3);
+});
+
+test('the collection lists the variants and counts them apart', function () {
+    $user = User::factory()->create();
+    $original = makeCard();
+    $variant = makeCard(['original_card_id' => $original->id]);
+
+    setQuantity($user, $variant->id, 2)->assertOk();
+
+    $cards = $this->actingAs($user)->get(route('collection.index'))->assertOk()->viewData('cards');
+
+    expect($cards->total())->toBe(2)
+        ->and(CollectionCard::sole()->card_id)->toBe($variant->id);
+});

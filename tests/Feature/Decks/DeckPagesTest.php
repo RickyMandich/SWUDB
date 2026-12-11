@@ -335,3 +335,43 @@ test('copying a private deck is forbidden to other users and guests are sent to 
     auth()->logout();
     $this->post(route('decks.copy', [$owner->name, $deck->name]))->assertRedirect(route('login'));
 });
+
+// ---------------------------------------------------------------- pulsanti della lista e menu
+
+test('the list shows view, edit, copy and gap buttons to the owner', function () {
+    [$user, $deck] = ownedDeck();
+
+    $this->actingAs($user)->get(route('decks.index'))->assertOk()
+        ->assertSee(route('decks.edit', [$user->name, $deck->name]), false)
+        ->assertSee(route('decks.copy', [$user->name, $deck->name, 1]), false)
+        ->assertSee(route('decks.gap', [$user->name, $deck->name, 1]), false);
+});
+
+test('the list does not offer the edit button on the decks of other users', function () {
+    [$owner, $deck] = ownedDeck();
+
+    $this->actingAs(User::factory()->create())->get(route('decks.index'))->assertOk()
+        ->assertDontSee(route('decks.edit', [$owner->name, $deck->name]), false)
+        ->assertSee(route('decks.copy', [$owner->name, $deck->name, 1]), false)
+        ->assertSee(route('decks.gap', [$owner->name, $deck->name, 1]), false);
+});
+
+test('guests only get the view button in the list', function () {
+    [$owner, $deck] = ownedDeck();
+
+    $this->get(route('decks.index'))->assertOk()
+        ->assertSee(route('decks.show', [$owner->name, $deck->name]), false)
+        ->assertDontSee(route('decks.edit', [$owner->name, $deck->name]), false)
+        ->assertDontSee(route('decks.copy', [$owner->name, $deck->name, 1]), false)
+        ->assertDontSee(route('decks.gap', [$owner->name, $deck->name, 1]), false);
+});
+
+test('the menu links to the decks for everybody and to the collection only when logged', function () {
+    $this->get(route('cards.index'))->assertOk()
+        ->assertSee(route('decks.index'), false)
+        ->assertDontSee(route('collection.index'), false);
+
+    $this->actingAs(User::factory()->create())->get(route('cards.index'))->assertOk()
+        ->assertSee(route('decks.index'), false)
+        ->assertSee(route('collection.index'), false);
+});

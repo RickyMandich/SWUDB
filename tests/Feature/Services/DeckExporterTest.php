@@ -29,20 +29,20 @@ test('toText leaves out empty sections', function () {
     expect((new DeckExporter)->toText($deck))->toBe("Deck\n3 | Alpha\n");
 });
 
-test('toJson uses expansion_number ids without leading zeros and the author name', function () {
+test('toJson uses expansion_number ids padded to 3 digits and the author name', function () {
     $user = User::factory()->create(['name' => 'alice']);
     $leader = makeCard(['type' => 'Leader', 'expansion' => 'JTL', 'number' => 5]);
-    $base = makeCard(['type' => 'Base']);
-    $unit = makeCard();
+    $base = makeCard(['type' => 'Base', 'expansion' => 'JTL', 'number' => 21]);
+    $unit = makeCard(['expansion' => 'JTL', 'number' => 186]);
 
     $deck = makeDeck($user, [[$leader, 1], [$base, 1], [$unit, 3]], ['name' => 'Il mio mazzo']);
 
     $data = json_decode((new DeckExporter)->toJson($deck), true);
 
     expect($data['metadata'])->toBe(['name' => 'Il mio mazzo', 'author' => 'alice'])
-        ->and($data['leader'])->toBe(['id' => 'JTL_5', 'count' => 1])
-        ->and($data['base'])->toBe(['id' => "{$base->expansion}_{$base->number}", 'count' => 1])
-        ->and($data['deck'])->toBe([['id' => "{$unit->expansion}_{$unit->number}", 'count' => 3]])
+        ->and($data['leader'])->toBe(['id' => 'JTL_005', 'count' => 1])
+        ->and($data['base'])->toBe(['id' => 'JTL_021', 'count' => 1])
+        ->and($data['deck'])->toBe([['id' => 'JTL_186', 'count' => 3]])
         ->and($data)->not->toHaveKey('secondleader');
 });
 
@@ -55,8 +55,8 @@ test('toJson adds secondleader for a deck with two leaders', function () {
 
     $data = json_decode((new DeckExporter)->toJson($deck), true);
 
-    expect($data['leader']['id'])->toBe("{$first->expansion}_{$first->number}")
-        ->and($data['secondleader']['id'])->toBe("{$second->expansion}_{$second->number}");
+    expect($data['leader']['id'])->toBe(sprintf('%s_%03d', $first->expansion, $first->number))
+        ->and($data['secondleader']['id'])->toBe(sprintf('%s_%03d', $second->expansion, $second->number));
 });
 
 test('a json export imports back to the same cards and quantities', function () {

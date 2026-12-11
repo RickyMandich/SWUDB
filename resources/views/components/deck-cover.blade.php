@@ -14,7 +14,7 @@
             <img class="h-full w-full object-cover" src="{{ $art($base) }}" alt="{{ $base->name }}" loading="lazy">
         @else
             <span
-                class="flex h-full items-center justify-center border border-dashed border-gray-300 text-center text-[10px] leading-tight text-gray-500 dark:border-gray-600 dark:text-gray-400">Nessuna
+                class="flex h-full items-start justify-center border border-dashed border-gray-300 text-center text-[10px] leading-tight text-gray-500 dark:border-gray-600 dark:text-gray-400">Nessuna
                 base.</span>
         @endif
     </div>

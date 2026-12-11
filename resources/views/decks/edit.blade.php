@@ -113,14 +113,15 @@
                     <ul class="divide-y divide-gray-200 dark:divide-gray-700">
                         {{-- Riga-carta inline con tipi allineati e link cliccabile --}}
                         <template x-for="(row, i) in rows" :key="row.card_id">
-                            <li class="flex items-center gap-3 py-2 text-sm text-gray-800 dark:text-gray-100">
+                            <li class="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm text-gray-800 dark:text-gray-100">
                                 <input type="hidden" :name="`cards[${i}][card_id]`" :value="row.card_id">
                                 <input type="hidden" :name="`cards[${i}][quantity]`" :value="row.quantity">
 
                                 {{-- Nome carta come link con anteprima al passaggio / tocco --}}
-                                <div class="flex-1 min-w-0 pr-2">
+                                {{-- Su telefono il nome occupa tutta la riga, tipo e quantità vanno sotto --}}
+                                <div class="w-full min-w-0 sm:w-auto sm:flex-1 sm:pr-2">
                                     <a :href="row.url" target="_blank"
-                                        class="text-gray-800 hover:underline dark:text-gray-100 font-medium truncate block"
+                                        class="text-gray-800 hover:underline dark:text-gray-100 font-medium block sm:truncate"
                                         @mouseenter="showHover(row.image, row.name, $event)"
                                         @mousemove="moveHover($event)" @mouseleave="hideHover()"
                                         @click="handleCardClick(row.image, row.name, row.url, $event)"
@@ -133,7 +134,7 @@
                                     x-text="row.type"></div>
 
                                 {{-- Controlli quantità e rimozione --}}
-                                <div class="flex items-center justify-end gap-2 shrink-0 w-36">
+                                <div class="ml-auto flex items-center justify-end gap-2 shrink-0 w-36">
                                     {{-- Leader e base restano a quantità 1: niente +/- --}}
                                     <template x-if="!['Leader', 'Base'].includes(row.type)">
                                         <span class="flex items-center gap-1.5">

@@ -21,7 +21,7 @@
                 {{ $deck->name }} <span class="text-sm text-gray-500 dark:text-gray-400">v{{ $deck->version }} ·
                     {{ $deck->user->name }}</span>
             </h2>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
                 <a href="{{ route('decks.versions', [$deck->user->name, $deck->name]) }}">
                     <x-secondary-button type="button">Cronologia versioni</x-secondary-button>
                 </a>

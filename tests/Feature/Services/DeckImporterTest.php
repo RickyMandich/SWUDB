@@ -95,6 +95,29 @@ test('the sideboard of the official json is counted and not imported', function 
         ->and(deckQuantities($result['deck']))->toEqual([$unit->id => 1]);
 });
 
+test('a Twin Suns file exported by swudb.com imports both leaders', function () {
+    // Forma di un export reale: chiave `secondleader`, id a 3 cifre, sideboard vuota
+    $first = makeCard(['type' => 'Leader', 'expansion' => 'LAW', 'number' => 7]);
+    $second = makeCard(['type' => 'Leader', 'expansion' => 'SHD', 'number' => 14]);
+    $base = makeCard(['type' => 'Base', 'expansion' => 'JTL', 'number' => 21]);
+    $unit = makeCard(['expansion' => 'LAW', 'number' => 70]);
+
+    $json = json_encode([
+        'metadata' => ['name' => 'Prova', 'author' => 'qualcuno'],
+        'leader' => ['id' => 'LAW_007', 'count' => 1],
+        'secondleader' => ['id' => 'SHD_014', 'count' => 1],
+        'base' => ['id' => 'JTL_021', 'count' => 1],
+        'deck' => [['id' => 'LAW_070', 'count' => 1]],
+        'sideboard' => [],
+    ]);
+
+    $result = (new DeckImporter)->fromContent($json, User::factory()->create(), 'Prova', DeckFormat::TwinSuns);
+
+    expect($result['notFound'])->toBe([])
+        ->and($result['sideboardIgnored'])->toBe(0)
+        ->and(deckQuantities($result['deck']))->toEqual([$first->id => 1, $second->id => 1, $base->id => 1, $unit->id => 1]);
+});
+
 test('native swudb json is converted into deck and sideboard', function () {
     $leader = makeCard(['type' => 'Leader']);
     $base = makeCard(['type' => 'Base']);

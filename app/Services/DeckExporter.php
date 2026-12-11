@@ -29,15 +29,15 @@ class DeckExporter
     }
 
     /**
-     * JSON export in the official format (ids are "{EXPANSION}_{number}")
-     * Export JSON nel formato ufficiale (gli id sono "{ESPANSIONE}_{numero}")
+     * JSON export in the official format (ids are "{EXPANSION}_{number}", number padded to 3 digits as swudb.com does)
+     * Export JSON nel formato ufficiale (gli id sono "{ESPANSIONE}_{numero}", numero a 3 cifre come fa swudb.com)
      */
     public function toJson(Deck $deck): string
     {
         [$leaders, $bases, $main] = $this->split($deck);
 
         $entry = fn (Card $card): array => [
-            'id' => "{$card->expansion}_{$card->number}",
+            'id' => sprintf('%s_%03d', $card->expansion, $card->number),
             'count' => (int) $card->pivot->quantity,
         ];
 

@@ -9,8 +9,9 @@
     @else
         <div class="grid gap-6 md:grid-cols-2">
             {{-- 1. Curva dei costi con Toggle interattivi per tipo carta --}}
-            <x-bladewind.card class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700"
-                x-data="deckCostCurveManager(@js($costCurve->keys()), @js($costCurveByType))">
+            {{-- x-data su un div normale: @js non viene compilato negli attributi di un componente Blade --}}
+            <div x-data="deckCostCurveManager(@js($costCurve->keys()), @js($costCurveByType))">
+            <x-bladewind.card class="h-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
                 <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <h4 class="font-semibold text-gray-800 dark:text-gray-100">Curva dei costi</h4>
                     <div class="flex items-center gap-1.5">
@@ -29,6 +30,7 @@
                     <canvas id="cost-curve-chart"></canvas>
                 </div>
             </x-bladewind.card>
+            </div>
 
             {{-- 2. Potenza e Vita medie per costo (grafico line/diffusione) --}}
             <x-bladewind.card class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
