@@ -29,6 +29,10 @@ return Application::configure(basePath: dirname(__DIR__))
             'permission' => PermissionMiddleware::class,
             'role_or_permission' => RoleOrPermissionMiddleware::class,
         ]);
+        // In produzione php-fpm sta dietro nginx, a sua volta dietro Traefik (TLS): senza proxy fidati
+        // Laravel vede la richiesta come http e il link firmato di verifica email (https) dà 403.
+        // php-fpm e' raggiungibile solo da nginx sulla rete interna, quindi '*' e' sicuro.
+        $middleware->trustProxies(at: '*');
         $middleware->validateCsrfTokens(except: ['telegram/webhook']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

@@ -133,6 +133,8 @@ per ricostruirla `docker compose -f docker-compose.dev.yml build app` oppure `up
 `docker-compose.dev.yml` è il compose di **sviluppo**; `docker-compose.yml` è quello di **produzione** (Traefik, rete
 esterna `proxy`, host da `SITE_HOST`, worker con `supervisord -c /etc/supervisor/worker.conf`). Anche qui `app` e `worker` condividono un'unica immagine, `ghcr.io/rickymandich/swudb:new`, costruita da GitHub Actions (il servizio `app` mantiene `build: .` solo per build manuali: `docker compose build app`); la VM non compila mai.
 
+**Proxy fidati e link firmati**: in produzione la catena è Traefik (TLS) → nginx (porta 80) → php-fpm. `bootstrap/app.php` chiama `trustProxies(at: '*')` per leggere `X-Forwarded-Proto`/`Host` di Traefik: senza, Laravel vede la richiesta come `http` mentre `URL::forceScheme('https')` (in `production`) firma i link in `https`, e il link di verifica email risponde `403 invalid signature`. In locale (`http://localhost:66`) il link firmato va aperto esattamente come arriva, senza cambiare host o porta; con `MAIL_MAILER=log` lo si trova in `storage/logs/laravel.log`.
+
 `migrate --seed` crea permessi e ruolo `admin` (`PermissionSeeder`) e, se `SEED_ADMIN_EMAIL` e `SEED_ADMIN_PASSWORD` sono
 impostate nel `.env`, un utente admin con email già verificata (`DatabaseSeeder`, tramite `config/seed.php`).
 
