@@ -38,8 +38,15 @@ Route::middleware(['auth', 'verified', 'permission:users.manage'])
     ->controller(UserManagementController::class)
     ->group(function () {
         Route::get('/utenti', 'index')->name('users.index');
+        Route::get('/utenti/crea', 'create')->name('users.create');
+        Route::post('/utenti', 'store')->name('users.store');
         Route::get('/utenti/{user}/modifica', 'edit')->name('users.edit');
-        Route::put('/utenti/{user}', 'update')->name('users.update');
+        Route::put('/utenti/{user}', 'update')->name('users.update'); // ruoli e permessi
+        Route::patch('/utenti/{user}/dati', 'updateDetails')->name('users.details');
+        Route::post('/utenti/{user}/password', 'sendPasswordReset')->middleware('throttle:6,1')->name('users.password-reset');
+        Route::post('/utenti/{user}/verifica', 'sendVerification')->middleware('throttle:6,1')->name('users.verification.send');
+        Route::patch('/utenti/{user}/verifica', 'markVerified')->name('users.verification.mark');
+        Route::delete('/utenti/{user}', 'destroy')->name('users.destroy');
     });
 
 Route::middleware(['auth', 'verified', 'permission:system.manage-errors'])

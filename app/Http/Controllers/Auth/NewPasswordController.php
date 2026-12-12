@@ -48,6 +48,11 @@ class NewPasswordController extends Controller
                     'remember_token' => Str::random(60),
                 ])->save();
 
+                // chi arriva dal link ricevuto via mail ha dimostrato di leggere quella casella (serve agli utenti creati dall'admin)
+                if (! $user->hasVerifiedEmail()) {
+                    $user->markEmailAsVerified();
+                }
+
                 event(new PasswordReset($user));
             }
         );

@@ -52,6 +52,24 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
+     * Decks of the user (one row per version)
+     * Mazzi dell'utente (una riga per versione)
+     */
+    public function decks(): HasMany
+    {
+        return $this->hasMany(Deck::class);
+    }
+
+    /**
+     * Cards in the user's collection (one row per card)
+     * Carte nella collezione dell'utente (una riga per carta)
+     */
+    public function collectionCards(): HasMany
+    {
+        return $this->hasMany(CollectionCard::class);
+    }
+
+    /**
      * Proxies owned by the user (one row per original card)
      * Proxy possedute dall'utente (una riga per carta originale)
      */
