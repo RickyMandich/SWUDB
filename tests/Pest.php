@@ -93,10 +93,10 @@ function makeDeck(User $user, array $cards = [], array $attributes = []): Deck
 }
 
 /**
- * Records a loan: copies of an original card the user holds on loan from a lender (free-text name)
- * Registra un prestito: copie di una carta originale che l'utente ha in prestito da qualcuno (nome libero)
+ * Records a loan: copies of an original card the user holds on loan from a lender (free-text name) for one deck (without a deck the loan covers nothing)
+ * Registra un prestito: copie di una carta originale che l'utente ha in prestito da qualcuno (nome libero) per un mazzo (senza mazzo il prestito non copre nulla)
  */
-function makeLoan(User $user, Card $card, string $lender = 'Luca', int $quantity = 1): CardLoan
+function makeLoan(User $user, Card $card, string $lender = 'Luca', int $quantity = 1, ?Deck $deck = null): CardLoan
 {
-    return CardLoan::create(['user_id' => $user->id, 'card_id' => $card->id, 'lender_name' => $lender, 'quantity' => $quantity]);
+    return CardLoan::create(['user_id' => $user->id, 'deck_id' => $deck?->id, 'card_id' => $card->id, 'lender_name' => $lender, 'quantity' => $quantity]);
 }

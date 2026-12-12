@@ -60,6 +60,15 @@ class Deck extends Model
             ->where('cards.type', 'Base');
     }
 
+    /**
+     * Loans recorded for this deck (the copies that cover it only)
+     * Prestiti segnati per questo mazzo (le copie che coprono solo lui)
+     */
+    public function cardLoans()
+    {
+        return $this->hasMany(CardLoan::class);
+    }
+
     public function previousVersion()
     {
         return $this->belongsTo(Deck::class, 'previous_version_id');

@@ -65,6 +65,17 @@ it('le copie di un altro utente non contano', function () {
     expect($gap['missing'])->toEqual([$original->id => 2]);
 });
 
+it('restituisce le copie richieste dal mazzo per carta originale', function () {
+    $user = User::factory()->create();
+    $first = makeCard();
+    $second = makeCard();
+    $deck = makeDeck($user, [[$first, 3], [$second, 1]]);
+
+    $gap = app(DeckGapCalculator::class)->forDeck($deck->load('cards'), $user);
+
+    expect($gap['needed'])->toEqual([$first->id => 3, $second->id => 1]);
+});
+
 // ---------------------------------------------------------------- proxy (piano 21)
 
 function ownProxies(User $user, $card, int $quantity): void
@@ -156,13 +167,13 @@ it('le proxy di un altro utente non contano', function () {
         ->and($gap['missing'])->toEqual([$card->id => 1]);
 });
 
-// ---------------------------------------------------------------- prestiti (piano 22)
+// ---------------------------------------------------------------- prestiti per mazzo (piani 22 e 23)
 
-it('un prestito copre le copie mancanti e non conta come copia presente', function () {
+it('un prestito copre le copie mancanti del suo mazzo e non conta come copia presente', function () {
     $user = User::factory()->create();
     $card = makeCard();
     $deck = makeDeck($user, [[$card, 2]]);
-    makeLoan($user, $card, 'Luca', 1);
+    makeLoan($user, $card, 'Luca', 1, $deck);
 
     $gap = app(DeckGapCalculator::class)->forDeck($deck->load('cards'), $user);
 
@@ -172,12 +183,12 @@ it('un prestito copre le copie mancanti e non conta come copia presente', functi
         ->and($gap['missing'])->toEqual([$card->id => 1]);
 });
 
-it('i prestiti di più persone si sommano', function () {
+it('i prestiti di più persone per lo stesso mazzo si sommano', function () {
     $user = User::factory()->create();
     $card = makeCard();
     $deck = makeDeck($user, [[$card, 3]]);
-    makeLoan($user, $card, 'Luca', 1);
-    makeLoan($user, $card, 'Anna', 2);
+    makeLoan($user, $card, 'Luca', 1, $deck);
+    makeLoan($user, $card, 'Anna', 2, $deck);
 
     $gap = app(DeckGapCalculator::class)->forDeck($deck->load('cards'), $user);
 
@@ -185,65 +196,136 @@ it('i prestiti di più persone si sommano', function () {
         ->and($gap['missing'])->toBe([]);
 });
 
-it('le copie si consumano nell\'ordine vere, proxy, prestiti', function () {
+it('le copie si consumano nell\'ordine vere, prestiti, proxy', function () {
     $user = User::factory()->create();
     $card = makeCard();
     $deck = makeDeck($user, [[$card, 3]]);
     ownCopies($user, $card, 1);
     ownProxies($user, $card, 1);
-    makeLoan($user, $card, 'Luca', 5);
+    makeLoan($user, $card, 'Luca', 5, $deck);
 
     $gap = app(DeckGapCalculator::class)->forDeck($deck->load('cards'), $user);
 
     expect($gap['present'])->toEqual([$card->id => 1])
-        ->and($gap['proxy'])->toEqual([$card->id => 1])
-        ->and($gap['loaned'])->toEqual([$card->id => 1])
+        ->and($gap['loaned'])->toEqual([$card->id => 2])
+        ->and($gap['proxy'])->toBe([])
         ->and($gap['missing'])->toBe([]);
 });
 
-it('i prestiti non si usano se le copie vere e le proxy bastano', function () {
+it('una proxy copre solo quello che copie vere e prestiti non coprono', function () {
+    $user = User::factory()->create();
+    $card = makeCard();
+    $deck = makeDeck($user, [[$card, 3]]);
+    ownCopies($user, $card, 1);
+    ownProxies($user, $card, 5);
+    makeLoan($user, $card, 'Luca', 1, $deck);
+
+    $gap = app(DeckGapCalculator::class)->forDeck($deck->load('cards'), $user);
+
+    expect($gap['present'])->toEqual([$card->id => 1])
+        ->and($gap['loaned'])->toEqual([$card->id => 1])
+        ->and($gap['proxy'])->toEqual([$card->id => 1])
+        ->and($gap['missing'])->toBe([]);
+});
+
+it('un prestito sostituisce la proxy nel mazzo da torneo senza toglierla dal profilo', function () {
     $user = User::factory()->create();
     $card = makeCard();
     $deck = makeDeck($user, [[$card, 2]]);
+    ownProxies($user, $card, 2);
+    makeLoan($user, $card, 'Luca', 2, $deck);
+
+    $gap = app(DeckGapCalculator::class)->forDeck($deck->load('cards'), $user);
+
+    expect($gap['loaned'])->toEqual([$card->id => 2])
+        ->and($gap['proxy'])->toBe([])
+        ->and($gap['missing'])->toBe([])
+        ->and(ProxyCard::sole()->quantity)->toEqual(2);
+});
+
+it('i prestiti non si usano se le copie vere bastano', function () {
+    $user = User::factory()->create();
+    $card = makeCard();
+    $deck = makeDeck($user, [[$card, 1]]);
     ownCopies($user, $card, 1);
-    ownProxies($user, $card, 1);
-    makeLoan($user, $card, 'Luca', 2);
+    makeLoan($user, $card, 'Luca', 2, $deck);
+
+    $gap = app(DeckGapCalculator::class)->forDeck($deck->load('cards'), $user);
+
+    expect($gap['present'])->toEqual([$card->id => 1])
+        ->and($gap['loaned'])->toBe([]);
+});
+
+it('il prestito di un altro mazzo dello stesso utente non copre questo mazzo', function () {
+    $user = User::factory()->create();
+    $card = makeCard();
+    $other = makeDeck($user, [[$card, 1]], ['name' => 'Altro mazzo']);
+    $deck = makeDeck($user, [[$card, 1]], ['name' => 'Questo mazzo']);
+    makeLoan($user, $card, 'Luca', 1, $other);
 
     $gap = app(DeckGapCalculator::class)->forDeck($deck->load('cards'), $user);
 
     expect($gap['loaned'])->toBe([])
+        ->and($gap['missing'])->toEqual([$card->id => 1]);
+});
+
+it('un prestito senza mazzo non copre nessun mazzo', function () {
+    $user = User::factory()->create();
+    $card = makeCard();
+    $deck = makeDeck($user, [[$card, 1]]);
+    makeLoan($user, $card, 'Luca', 1);
+
+    $gap = app(DeckGapCalculator::class)->forDeck($deck->load('cards'), $user);
+
+    expect($gap['loaned'])->toBe([])
+        ->and($gap['missing'])->toEqual([$card->id => 1]);
+});
+
+it('un altro mazzo assemblato prende le copie vere, poi i suoi prestiti, poi le proxy', function () {
+    $user = User::factory()->create();
+    $card = makeCard();
+    $other = makeDeck($user, [[$card, 2]], ['name' => 'Altro mazzo', 'assembled' => true]);
+    $deck = makeDeck($user, [[$card, 1]], ['name' => 'Questo mazzo']);
+    ownCopies($user, $card, 1);
+    ownProxies($user, $card, 1);
+    makeLoan($user, $card, 'Luca', 1, $other);
+
+    $gap = app(DeckGapCalculator::class)->forDeck($deck->load('cards'), $user);
+
+    // l'altro mazzo usa la copia vera e il suo prestito: la proxy resta libera per questo mazzo
+    expect($gap['proxy'])->toEqual([$card->id => 1])
+        ->and($gap['present'])->toBe([])
+        ->and($gap['reservedElsewhere'])->toBe([])
         ->and($gap['missing'])->toBe([]);
 });
 
-it('un mazzo assemblato impegna prima le copie vere e le proxy e poi i prestiti', function () {
+it('il prestito di questo mazzo resta suo anche se un altro mazzo assemblato prende la copia vera', function () {
     $user = User::factory()->create();
     $card = makeCard();
     makeDeck($user, [[$card, 2]], ['name' => 'Altro mazzo', 'assembled' => true]);
     $deck = makeDeck($user, [[$card, 1]], ['name' => 'Questo mazzo']);
     ownCopies($user, $card, 1);
-    makeLoan($user, $card, 'Luca', 1);
-
-    $gap = app(DeckGapCalculator::class)->forDeck($deck->load('cards'), $user);
-
-    expect($gap['present'])->toBe([])
-        ->and($gap['loaned'])->toBe([])
-        ->and($gap['reservedElsewhere'])->toEqual([$card->id => 1])
-        ->and($gap['missing'])->toBe([]);
-});
-
-it('se l\'altro mazzo assemblato usa solo la copia vera resta libero il prestito', function () {
-    $user = User::factory()->create();
-    $card = makeCard();
-    makeDeck($user, [[$card, 1]], ['name' => 'Altro mazzo', 'assembled' => true]);
-    $deck = makeDeck($user, [[$card, 1]], ['name' => 'Questo mazzo']);
-    ownCopies($user, $card, 1);
-    makeLoan($user, $card, 'Luca', 1);
+    makeLoan($user, $card, 'Luca', 1, $deck);
 
     $gap = app(DeckGapCalculator::class)->forDeck($deck->load('cards'), $user);
 
     expect($gap['present'])->toBe([])
         ->and($gap['loaned'])->toEqual([$card->id => 1])
+        ->and($gap['reservedElsewhere'])->toBe([])
         ->and($gap['missing'])->toBe([]);
+});
+
+it('quello che manca ancora è impegnato altrove solo per le copie che gli altri mazzi hanno preso', function () {
+    $user = User::factory()->create();
+    $card = makeCard();
+    makeDeck($user, [[$card, 1]], ['name' => 'Altro mazzo', 'assembled' => true]);
+    $deck = makeDeck($user, [[$card, 2]], ['name' => 'Questo mazzo']);
+    ownCopies($user, $card, 1);
+
+    $gap = app(DeckGapCalculator::class)->forDeck($deck->load('cards'), $user);
+
+    expect($gap['reservedElsewhere'])->toEqual([$card->id => 1])
+        ->and($gap['missing'])->toEqual([$card->id => 1]);
 });
 
 it('i prestiti di un altro utente non contano', function () {
@@ -251,10 +333,53 @@ it('i prestiti di un altro utente non contano', function () {
     $other = User::factory()->create();
     $card = makeCard();
     $deck = makeDeck($user, [[$card, 1]]);
-    makeLoan($other, $card, 'Luca', 5);
+    makeLoan($other, $card, 'Luca', 5, $deck);
 
     $gap = app(DeckGapCalculator::class)->forDeck($deck->load('cards'), $user);
 
     expect($gap['loaned'])->toBe([])
         ->and($gap['missing'])->toEqual([$card->id => 1]);
+});
+
+// ---------------------------------------------------------------- mazzi che impegnano la carta (piano 23)
+
+it('elenca gli altri mazzi assemblati che contengono la carta', function () {
+    $user = User::factory()->create();
+    $card = makeCard();
+    $unrelated = makeCard();
+    makeDeck($user, [[$card, 2]], ['name' => 'Altro mazzo', 'assembled' => true]);
+    makeDeck($user, [[$unrelated, 1]], ['name' => 'Un altro ancora', 'assembled' => true]);
+    $deck = makeDeck($user, [[$card, 1]], ['name' => 'Questo mazzo']);
+    ownCopies($user, $card, 3);
+
+    $gap = app(DeckGapCalculator::class)->forDeck($deck->load('cards'), $user);
+
+    expect($gap['otherDecks'])->toEqual([$card->id => [['deck' => 'Altro mazzo', 'version' => 1, 'quantity' => 2]]]);
+});
+
+it('un mazzo non assemblato non impegna le copie e non compare tra gli altri mazzi', function () {
+    $user = User::factory()->create();
+    $card = makeCard();
+    makeDeck($user, [[$card, 1]], ['name' => 'In costruzione']);
+    $deck = makeDeck($user, [[$card, 1]], ['name' => 'Questo mazzo']);
+    ownCopies($user, $card, 1);
+
+    $gap = app(DeckGapCalculator::class)->forDeck($deck->load('cards'), $user);
+
+    expect($gap['otherDecks'])->toBe([])
+        ->and($gap['present'])->toEqual([$card->id => 1]);
+});
+
+it('gli altri mazzi assemblati di un altro utente non impegnano nulla', function () {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    $card = makeCard();
+    makeDeck($other, [[$card, 3]], ['name' => 'Mazzo altrui', 'assembled' => true]);
+    $deck = makeDeck($user, [[$card, 1]], ['name' => 'Questo mazzo']);
+    ownCopies($user, $card, 1);
+
+    $gap = app(DeckGapCalculator::class)->forDeck($deck->load('cards'), $user);
+
+    expect($gap['otherDecks'])->toBe([])
+        ->and($gap['present'])->toEqual([$card->id => 1]);
 });

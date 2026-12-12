@@ -1,10 +1,19 @@
 <?php
 
 use App\Models\CardLoan;
+use App\Models\Deck;
 use App\Models\User;
 
+/**
+ * Posts a loan; without a `deck_id` it uses (and creates if needed) a deck of the user
+ * Registra un prestito; senza `deck_id` usa (e crea se serve) un mazzo dell'utente
+ */
 function storeLoan(User $user, string $cardId, array $data = [])
 {
+    if (! array_key_exists('deck_id', $data)) {
+        $data['deck_id'] = (Deck::where('user_id', $user->id)->first() ?? makeDeck($user))->id;
+    }
+
     return test()->actingAs($user)->postJson(route('loans.store'), ['card_id' => $cardId] + $data);
 }
 
@@ -41,6 +50,69 @@ test('a second loan of the same card from the same person sums to the existing l
     storeLoan($user, $card->id, ['lender_name' => 'Luca'])->assertOk()->assertJson(['quantity' => 3]);
 
     expect(CardLoan::sole()->quantity)->toEqual(3);
+});
+
+test('the loan is recorded for the deck it is sent with', function () {
+    $user = User::factory()->create();
+    $card = makeCard();
+    $deck = makeDeck($user, [[$card, 1]]);
+
+    storeLoan($user, $card->id, ['lender_name' => 'Luca', 'deck_id' => $deck->id])
+        ->assertOk()->assertJson(['deck_id' => $deck->id]);
+
+    expect(CardLoan::sole()->deck_id)->toBe($deck->id)
+        ->and($deck->cardLoans)->toHaveCount(1);
+});
+
+test('the same card from the same person is a separate line for each deck', function () {
+    $user = User::factory()->create();
+    $card = makeCard();
+    $first = makeDeck($user, [[$card, 1]], ['name' => 'Primo']);
+    $second = makeDeck($user, [[$card, 1]], ['name' => 'Secondo']);
+
+    storeLoan($user, $card->id, ['lender_name' => 'Luca', 'deck_id' => $first->id])->assertOk()->assertJson(['quantity' => 1]);
+    storeLoan($user, $card->id, ['lender_name' => 'Luca', 'deck_id' => $second->id])->assertOk()->assertJson(['quantity' => 1]);
+    storeLoan($user, $card->id, ['lender_name' => 'Luca', 'deck_id' => $second->id])->assertOk()->assertJson(['quantity' => 2]);
+
+    expect(CardLoan::count())->toBe(2)
+        ->and(CardLoan::where('deck_id', $first->id)->sole()->quantity)->toEqual(1)
+        ->and(CardLoan::where('deck_id', $second->id)->sole()->quantity)->toEqual(2);
+});
+
+test('the deck is required and must exist', function () {
+    $user = User::factory()->create();
+    $card = makeCard();
+
+    test()->actingAs($user)->postJson(route('loans.store'), ['card_id' => $card->id, 'lender_name' => 'Luca'])->assertUnprocessable();
+    storeLoan($user, $card->id, ['lender_name' => 'Luca', 'deck_id' => 9999])->assertUnprocessable();
+
+    expect(CardLoan::count())->toBe(0);
+});
+
+test('a loan can be recorded on a public deck of another user but not on a private one', function () {
+    [$alice, $bob] = User::factory()->count(2)->create();
+    $card = makeCard();
+    $public = makeDeck($alice, [[$card, 1]], ['name' => 'Pubblico', 'is_public' => true]);
+    $private = makeDeck($alice, [[$card, 1]], ['name' => 'Privato', 'is_public' => false]);
+
+    storeLoan($bob, $card->id, ['lender_name' => 'Luca', 'deck_id' => $public->id])->assertOk();
+    storeLoan($bob, $card->id, ['lender_name' => 'Luca', 'deck_id' => $private->id])->assertForbidden();
+
+    expect(CardLoan::sole()->user_id)->toBe($bob->id);
+});
+
+test('a new version of the deck takes the loans of its author', function () {
+    $user = User::factory()->create(['name' => 'autore']);
+    $card = makeCard();
+    $deck = makeDeck($user, [[$card, 1]], ['name' => 'mazzo-versioni']);
+    $loan = makeLoan($user, $card, 'Luca', 2, $deck);
+    $viewerLoan = makeLoan(User::factory()->create(), $card, 'Anna', 1, $deck);
+
+    $this->actingAs($user)->post(route('decks.create-version', [$user->name, $deck->name]))->assertRedirect();
+
+    $newVersion = Deck::where('user_id', $user->id)->where('version', 2)->sole();
+    expect($loan->fresh()->deck_id)->toBe($newVersion->id)
+        ->and($viewerLoan->fresh()->deck_id)->toBe($deck->id);
 });
 
 test('the same card borrowed from two people has two lines', function () {

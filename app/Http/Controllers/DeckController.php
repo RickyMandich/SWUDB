@@ -367,6 +367,9 @@ class DeckController extends Controller
                 ]);
             }
 
+            // I prestiti dell'autore passano alla nuova versione: le carte prese in prestito stanno fisicamente nel mazzo che si sta costruendo
+            CardLoan::where('user_id', $deck->user_id)->where('deck_id', $deck->id)->update(['deck_id' => $newVersion->id]);
+
             return $newVersion;
         });
 
@@ -491,15 +494,16 @@ class DeckController extends Controller
     }
 
     /**
-     * Carte mancanti / presenti del mazzo rispetto alla collezione di chi guarda (non del proprietario)
+     * Carte mancanti / presenti / tutte del mazzo rispetto alla collezione di chi guarda (non del proprietario), con la lista da copiare o scaricare
      */
     public function gap(Request $request, DeckGapCalculator $calculator, string $username, string $deckname, ?int $version = null): View
     {
         $deck = $this->resolveDeck($username, $deckname, $version);
         Gate::authorize('view', $deck);
 
-        $mode = $request->query('mostra') === 'presenti' ? 'presenti' : 'mancanti'; // default: mancanti; qualunque altro valore vale "mancanti"
-        $gap = $calculator->forDeck($deck, $request->user());
+        $user = $request->user();
+        $mode = in_array($request->query('mostra'), ['tutte', 'presenti'], true) ? $request->query('mostra') : 'mancanti'; // default: mancanti; qualunque altro valore vale "mancanti"
+        $gap = $calculator->forDeck($deck, $user);
 
         // totali in copie, sempre mostrati sopra le liste qualunque sia la modalità
         $summary = [
@@ -511,9 +515,23 @@ class DeckController extends Controller
             'missing' => array_sum($gap['missing']),
         ];
 
-        $quantities = $mode === 'presenti'
-            ? ['present' => $gap['present'], 'proxy' => $gap['proxy'], 'loaned' => $gap['loaned']]
-            : ['missing' => $gap['missing'], 'reserved' => $gap['reservedElsewhere']];
+        $quantities = match ($mode) {
+            'tutte' => ['all' => $gap['needed']],
+            'presenti' => ['present' => $gap['present'], 'loaned' => $gap['loaned'], 'proxy' => $gap['proxy']],
+            default => ['missing' => $gap['missing'], 'reserved' => $gap['reservedElsewhere']],
+        };
+
+        // ripartizione delle copie di ogni carta del mazzo (vista "Tutte")
+        $breakdown = [];
+        foreach ($gap['needed'] as $cardId => $needed) {
+            $breakdown[$cardId] = [
+                'present' => $gap['present'][$cardId] ?? 0,
+                'loaned' => $gap['loaned'][$cardId] ?? 0,
+                'proxy' => $gap['proxy'][$cardId] ?? 0,
+                'reserved' => $gap['reservedElsewhere'][$cardId] ?? 0,
+                'missing' => $gap['missing'][$cardId] ?? 0,
+            ];
+        }
 
         // una sola query; `get()` applica l'ordinamento di default di CardBuilder (Leader, Base, aspetti, tipo, costo...) e `keyBy` lo conserva
         $cards = Card::whereIn('id', collect($quantities)->flatMap(fn ($q) => array_keys($q))->unique()->values())
@@ -522,11 +540,34 @@ class DeckController extends Controller
         // varianti acquistabili di ogni carta mostrata (menu del pulsante "Comprata"), per carta originale
         $variants = Card::whereIn('original_card_id', $cards->keys())->orderBy('expansion')->orderBy('variant_type')->get()->groupBy('original_card_id');
 
-        // prestiti dell'utente: righe per carta (sezione "Coperte da prestiti") e nomi già usati (suggerimenti del campo nome)
-        $loanLines = CardLoan::where('user_id', $request->user()->id)->whereIn('card_id', $cards->keys())
+        // prestiti dell'utente PER QUESTO MAZZO: righe per carta ("Coperte da prestiti" e vista "Tutte"); i nomi già usati sono quelli di tutti i suoi prestiti (suggerimenti del campo nome)
+        $loanLines = CardLoan::where('user_id', $user->id)->where('deck_id', $deck->id)->whereIn('card_id', $cards->keys())
             ->orderBy('lender_name')->get()->groupBy('card_id');
-        $lenderNames = CardLoan::where('user_id', $request->user()->id)->distinct()->orderBy('lender_name')->pluck('lender_name');
+        $lenderNames = CardLoan::where('user_id', $user->id)->distinct()->orderBy('lender_name')->pluck('lender_name');
 
-        return view('decks.gap', compact('deck', 'mode', 'quantities', 'cards', 'summary', 'variants', 'loanLines', 'lenderNames'));
+        // altri mazzi assemblati che contengono le carte del mazzo (riga "Anche in")
+        $otherDecks = $gap['otherDecks'];
+
+        // lista da copiare/scaricare: le copie mancanti del tutto e quelle impegnate altrove contano entrambe come mancanti; proxy e prestiti si aggiungono dalla pagina con le caselle
+        $exportIds = collect(['missing', 'reservedElsewhere', 'proxy', 'loaned'])->flatMap(fn ($key) => array_keys($gap[$key]))->unique()->values();
+        $exportCards = Card::whereIn('id', $exportIds)->get();
+        // cifre del numero più alto di ogni espansione: i numeri si riempiono di zeri fino a quella lunghezza (DB::table, per non applicare l'ordinamento di default di CardBuilder a una query con GROUP BY)
+        $maxNumbers = DB::table('cards')->whereNull('original_card_id')->whereIn('expansion', $exportCards->pluck('expansion')->unique()->values())
+            ->selectRaw('expansion, MAX(number) as max_number')->groupBy('expansion')->pluck('max_number', 'expansion');
+        $exportRows = $exportCards->map(fn (Card $card) => [
+            'expansion' => $card->expansion,
+            'order' => (int) $card->number,
+            'number' => str_pad((string) $card->number, strlen((string) ($maxNumbers[$card->expansion] ?? $card->number)), '0', STR_PAD_LEFT),
+            'name' => $card->name,
+            'title' => $card->title,
+            'rarity' => $card->rarity,
+            'missing' => ($gap['missing'][$card->id] ?? 0) + ($gap['reservedElsewhere'][$card->id] ?? 0),
+            'proxy' => $gap['proxy'][$card->id] ?? 0,
+            'loaned' => $gap['loaned'][$card->id] ?? 0,
+        ])->sort(fn ($a, $b) => [$a['expansion'], $a['order']] <=> [$b['expansion'], $b['order']])->values()->all();
+        $rarities = collect(['Comune', 'Non Comune', 'Rara', 'Leggendaria', 'Speciale'])
+            ->filter(fn ($rarity) => collect($exportRows)->contains('rarity', $rarity))->values()->all();
+
+        return view('decks.gap', compact('deck', 'mode', 'quantities', 'cards', 'summary', 'variants', 'loanLines', 'lenderNames', 'breakdown', 'otherDecks', 'exportRows', 'rarities'));
     }
 }

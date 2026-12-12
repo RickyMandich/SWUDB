@@ -1,61 +1,83 @@
 @php
     // chiavi di $quantities, titolo, colore del badge ed etichetta: una sezione per ogni lista mostrata
-    $sections =
-        $mode === 'presenti'
-            ? [
-                [
-                    'key' => 'present',
-                    'title' => 'Copie possedute e libere',
-                    'color' => '#16a34a',
-                    'label' => 'Presente',
-                    'empty' => 'Nessuna carta del mazzo è tra le copie libere della tua collezione.',
-                ],
-                [
-                    'key' => 'proxy',
-                    'title' => 'Coperte da proxy',
-                    'color' => '#7c3aed',
-                    'label' => 'Proxy',
-                    'empty' => 'Nessuna carta del mazzo è coperta da proxy.',
-                    'remove' => 'proxy',
-                ],
-                [
-                    'key' => 'loaned',
-                    'title' => 'Coperte da prestiti',
-                    'color' => '#0d9488',
-                    'label' => 'Prestito',
-                    'empty' => 'Nessuna carta del mazzo è coperta da prestiti.',
-                    'loans' => true,
-                ],
-            ]
-            : [
-                [
-                    'key' => 'missing',
-                    'title' => 'Mancanti del tutto',
-                    'color' => '#dc2626',
-                    'label' => 'Mancante',
-                    'empty' => 'Non ti manca nessuna carta: hai tutto quello che serve.',
-                    'actions' => true,
-                ],
-                [
-                    'key' => 'reserved',
-                    'title' => 'Impegnate in altri mazzi assemblati',
-                    'color' => '#d97706',
-                    'label' => 'In un altro mazzo',
-                    'empty' => 'Nessuna carta di questo mazzo è impegnata in un altro mazzo assemblato.',
-                    'actions' => true,
-                ],
-            ];
+    // `actions` = pulsanti Comprata/Proxy/Prestito; `remove` = "−1 proxy"; `loan` = pulsante Prestito (anche sulle righe coperte da proxy); `loans` = righe dei prestiti con "Restituita"; `all` = vista "Tutte"
+    $sections = match ($mode) {
+        'tutte' => [
+            [
+                'key' => 'all',
+                'title' => 'Tutte le carte del mazzo',
+                'empty' => 'Il mazzo non ha carte.',
+                'all' => true,
+            ],
+        ],
+        'presenti' => [
+            [
+                'key' => 'present',
+                'title' => 'Copie possedute e libere',
+                'color' => '#16a34a',
+                'label' => 'Presente',
+                'empty' => 'Nessuna carta del mazzo è tra le copie libere della tua collezione.',
+            ],
+            [
+                'key' => 'loaned',
+                'title' => 'Coperte da prestiti',
+                'color' => '#0d9488',
+                'label' => 'Prestito',
+                'empty' => 'Nessuna carta del mazzo è coperta da prestiti.',
+                'loans' => true,
+            ],
+            [
+                'key' => 'proxy',
+                'title' => 'Coperte da proxy',
+                'color' => '#7c3aed',
+                'label' => 'Proxy',
+                'empty' => 'Nessuna carta del mazzo è coperta da proxy.',
+                'remove' => 'proxy',
+                'loan' => true,
+            ],
+        ],
+        default => [
+            [
+                'key' => 'missing',
+                'title' => 'Mancanti del tutto',
+                'color' => '#dc2626',
+                'label' => 'Mancante',
+                'empty' => 'Non ti manca nessuna carta: hai tutto quello che serve.',
+                'actions' => true,
+            ],
+            [
+                'key' => 'reserved',
+                'title' => 'Impegnate in altri mazzi assemblati',
+                'color' => '#d97706',
+                'label' => 'In un altro mazzo',
+                'empty' => 'Nessuna carta di questo mazzo è impegnata in un altro mazzo assemblato.',
+                'actions' => true,
+            ],
+        ],
+    };
 
-    $tabs = ['mancanti' => 'Carte mancanti', 'presenti' => 'Carte presenti'];
+    // badge della vista "Tutte": chiavi di $breakdown, nell'ordine in cui si consumano le copie
+    $allBadges = [
+        'present' => ['label' => 'Presente', 'color' => '#16a34a'],
+        'loaned' => ['label' => 'Prestito', 'color' => '#0d9488'],
+        'proxy' => ['label' => 'Proxy', 'color' => '#7c3aed'],
+        'reserved' => ['label' => 'In un altro mazzo', 'color' => '#d97706'],
+        'missing' => ['label' => 'Mancante', 'color' => '#dc2626'],
+    ];
+
+    $tabs = ['mancanti' => 'Carte mancanti', 'presenti' => 'Carte presenti', 'tutte' => 'Tutte'];
 
     $tiles = [
         'Richieste dal mazzo' => $summary['needed'],
         'Presenti' => $summary['present'],
-        'Proxy' => $summary['proxy'],
         'Prestiti' => $summary['loaned'],
+        'Proxy' => $summary['proxy'],
         'Impegnate altrove' => $summary['reserved'],
         'Mancanti' => $summary['missing'],
     ];
+
+    // nome del file scaricato dalla lista
+    $exportName = (\Illuminate\Support\Str::slug($deck->name) ?: 'mazzo') . "-v{$deck->version}-mancanti";
 @endphp
 <x-app-layout>
     <x-slot name="header">
@@ -80,6 +102,7 @@
         <div class="mx-auto max-w-5xl space-y-6 px-4 sm:px-6 lg:px-8">
             <p class="text-sm text-gray-500 dark:text-gray-400">
                 Il confronto usa la <strong>tua</strong> collezione, anche se il mazzo è di un altro utente.
+                Le copie si usano nell'ordine: possedute, prestate, proxy. I prestiti valgono solo per questo mazzo, le proxy per tutti i tuoi mazzi.
             </p>
 
             {{-- Riepilogo in copie --}}
@@ -92,7 +115,57 @@
                 @endforeach
             </dl>
 
-            {{-- Toggle mancanti / presenti: due link GET, la scelta resta nell'URL --}}
+            {{-- Lista da copiare o scaricare: le mancanti del tutto e quelle impegnate altrove contano come mancanti; proxy e prestiti si aggiungono con le caselle --}}
+            <div class="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800"
+                x-data="gapExport({{ \Illuminate\Support\Js::from($exportRows) }}, {{ \Illuminate\Support\Js::from($rarities) }}, {{ \Illuminate\Support\Js::from($exportName) }})">
+                <h3 class="font-semibold text-gray-800 dark:text-gray-100">Lista da copiare o scaricare</h3>
+
+                @if (count($exportRows) === 0)
+                    <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">Non c'è nessuna carta da elencare: non ti manca nulla e non hai proxy né prestiti per questo mazzo.</p>
+                @else
+                    <div class="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm text-gray-700 dark:text-gray-200">
+                        <label class="inline-flex items-center gap-2">
+                            <input type="checkbox" x-model="includeProxy" class="rounded border-gray-300 dark:border-gray-600 dark:bg-gray-900">
+                            Includi le copie coperte da proxy
+                        </label>
+                        <label class="inline-flex items-center gap-2">
+                            <input type="checkbox" x-model="includeLoaned" class="rounded border-gray-300 dark:border-gray-600 dark:bg-gray-900">
+                            Includi le copie coperte da prestiti
+                        </label>
+                    </div>
+
+                    <fieldset class="mt-3">
+                        <legend class="text-xs text-gray-500 dark:text-gray-400">Rarità</legend>
+                        <div class="mt-1 flex flex-wrap gap-x-4 gap-y-2 text-sm text-gray-700 dark:text-gray-200">
+                            @foreach ($rarities as $rarity)
+                                <label class="inline-flex items-center gap-2">
+                                    <input type="checkbox" value="{{ $rarity }}" x-model="selected"
+                                        class="rounded border-gray-300 dark:border-gray-600 dark:bg-gray-900">
+                                    {{ $rarity }}
+                                </label>
+                            @endforeach
+                        </div>
+                    </fieldset>
+
+                    <textarea x-ref="preview" readonly rows="8" :value="text" aria-label="Anteprima della lista"
+                        class="mt-3 block w-full rounded-md border-gray-300 font-mono text-xs text-gray-900 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100"></textarea>
+
+                    <div class="mt-3 flex flex-wrap items-center gap-2">
+                        <button type="button" @click="copy()" :disabled="items.length === 0"
+                            class="rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">
+                            Copia
+                        </button>
+                        <button type="button" @click="download()" :disabled="items.length === 0"
+                            class="rounded-md border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-100 disabled:opacity-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700">
+                            Scarica .txt
+                        </button>
+                        <span class="text-xs text-gray-500 dark:text-gray-400" x-text="`${items.length} carte · ${total} copie`"></span>
+                        <span class="text-xs text-green-700 dark:text-green-400" x-text="note" role="status"></span>
+                    </div>
+                @endif
+            </div>
+
+            {{-- Toggle mancanti / presenti / tutte: tre link GET, la scelta resta nell'URL --}}
             <nav aria-label="Modalità"
                 class="inline-flex overflow-hidden rounded-md border border-gray-200 dark:border-gray-700">
                 @foreach ($tabs as $key => $label)
@@ -106,7 +179,9 @@
 
             @foreach ($sections as $section)
                 {{-- carte della sezione, nell'ordine di default di $cards --}}
-                @php($rows = $cards->filter(fn($card) => isset($quantities[$section['key']][$card->id])))
+                @php
+                    $rows = $cards->filter(fn($card) => isset($quantities[$section['key']][$card->id]));
+                @endphp
                 <x-bladewind.card class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
                     <div class="mb-3 flex items-center justify-between gap-3">
                         <h3 class="font-semibold text-gray-800 dark:text-gray-100">{{ $section['title'] }}</h3>
@@ -120,35 +195,62 @@
                     @else
                         <ul class="divide-y divide-gray-200 dark:divide-gray-700">
                             @foreach ($rows as $card)
+                                @php
+                                    $b = $breakdown[$card->id] ?? [];
+                                    $held = $otherDecks[$card->id] ?? [];
+                                    $lines = $loanLines[$card->id] ?? collect();
+
+                                    if ($section['all'] ?? false) {
+                                        // vista "Tutte": i pulsanti dipendono da cosa manca e da cosa è coperto da proxy
+                                        $shortfall = ($b['reserved'] ?? 0) + ($b['missing'] ?? 0);
+                                        $canBuy = $canProxy = $shortfall > 0;
+                                        $canLoan = $shortfall > 0 || ($b['proxy'] ?? 0) > 0;
+                                        $canRemoveProxy = ($b['proxy'] ?? 0) > 0;
+                                        $showLines = $lines->isNotEmpty();
+                                    } else {
+                                        $canBuy = $canProxy = (bool) ($section['actions'] ?? false);
+                                        $canLoan = $canBuy || ($section['loan'] ?? false);
+                                        $canRemoveProxy = ($section['remove'] ?? null) === 'proxy';
+                                        $showLines = (bool) ($section['loans'] ?? false);
+                                    }
+                                    $hasActions = $canBuy || $canProxy || $canLoan || $canRemoveProxy || $showLines || count($held) > 0;
+                                @endphp
                                 <x-deck-card-row :card="$card" :quantity="$quantities[$section['key']][$card->id]">
-                                    <x-badge :color="$section['color']">{{ $section['label'] }}</x-badge>
-                                    @if ($section['actions'] ?? false)
-                                        <x-slot:actions>
-                                            <x-gap-actions :card="$card" :variants="$variants[$card->id] ?? collect()" />
-                                        </x-slot:actions>
+                                    @if ($section['all'] ?? false)
+                                        <span class="flex flex-wrap justify-end gap-1">
+                                            @foreach ($allBadges as $key => $meta)
+                                                @if (($b[$key] ?? 0) > 0)
+                                                    <x-badge :color="$meta['color']">{{ $meta['label'] }} ×{{ $b[$key] }}</x-badge>
+                                                @endif
+                                            @endforeach
+                                        </span>
+                                    @else
+                                        <x-badge :color="$section['color']">{{ $section['label'] }}</x-badge>
                                     @endif
-                                    @if (($section['remove'] ?? null) === 'proxy')
+                                    @if ($hasActions)
                                         <x-slot:actions>
-                                            <button type="button" data-gap-proxy data-card="{{ $card->id }}" data-delta="-1"
-                                                class="rounded-md border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-100 disabled:opacity-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700">
-                                                −1 proxy
-                                            </button>
-                                        </x-slot:actions>
-                                    @endif
-                                    @if ($section['loans'] ?? false)
-                                        <x-slot:actions>
-                                            {{-- una riga per prestito: nome di chi ha prestato, copie e pulsante "Restituita" (elimina la riga) --}}
-                                            <ul class="space-y-1">
-                                                @foreach ($loanLines[$card->id] ?? [] as $loan)
-                                                    <li class="flex flex-wrap items-center justify-between gap-2 rounded-md bg-gray-50 px-3 py-1.5 text-xs text-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                                                        <span>{{ $loan->lender_name }} <span class="font-semibold">×{{ $loan->quantity }}</span></span>
-                                                        <button type="button" data-gap-return data-loan="{{ $loan->id }}"
-                                                            class="rounded-md border border-gray-300 px-3 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-100 disabled:opacity-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700">
-                                                            Restituita
-                                                        </button>
-                                                    </li>
-                                                @endforeach
-                                            </ul>
+                                            {{-- in quali altri mazzi assemblati si trova la carta --}}
+                                            @if (count($held) > 0)
+                                                <p class="mb-2 text-xs text-amber-700 dark:text-amber-400">
+                                                    Anche in: {{ collect($held)->map(fn($h) => $h['deck'] . ' v' . $h['version'] . ' ×' . $h['quantity'])->join(', ') }}
+                                                </p>
+                                            @endif
+                                            @if ($canRemoveProxy)
+                                                <button type="button" data-gap-proxy data-card="{{ $card->id }}" data-delta="-1"
+                                                    class="mb-2 rounded-md border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-100 disabled:opacity-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700">
+                                                    −1 proxy
+                                                </button>
+                                            @endif
+                                            @if ($canBuy || $canProxy || $canLoan)
+                                                <x-gap-actions :card="$card" :variants="$variants[$card->id] ?? collect()"
+                                                    :buy="$canBuy" :proxy="$canProxy" :loan="$canLoan" />
+                                            @endif
+                                            @if ($showLines)
+                                                {{-- una riga per prestito di questo mazzo: nome di chi ha prestato, copie e "Restituita" (elimina la riga) --}}
+                                                <div class="mt-2">
+                                                    <x-gap-loan-lines :lines="$lines" />
+                                                </div>
+                                            @endif
                                         </x-slot:actions>
                                     @endif
                                 </x-deck-card-row>
@@ -168,9 +270,70 @@
     </datalist>
 
     <script>
-        // Azioni sulle righe (piani 20, 21 e 22: acquisti, proxy, prestiti). Ogni azione è una richiesta al server; poi la pagina si ricarica
+        // Lista da copiare o scaricare (piano 23): si compone qui dal JSON della pagina, così le caselle (proxy, prestiti, rarità) rispondono subito.
+        // Formato di ogni riga: {quantità}x {espansione} {numero} {nome} - {titolo} ({rarità}); senza titolo si toglie anche " - ".
+        document.addEventListener('alpine:init', () => {
+            Alpine.data('gapExport', (rows, rarities, fileName) => ({
+                rows,
+                includeProxy: false,
+                includeLoaned: false,
+                selected: [...rarities],
+                note: '',
+
+                // righe da elencare con la quantità richiesta: mancanti (anche impegnate altrove) + proxy e prestiti se scelti, solo per le rarità selezionate
+                get items() {
+                    return this.rows
+                        .filter((row) => this.selected.includes(row.rarity))
+                        .map((row) => ({
+                            row,
+                            quantity: row.missing + (this.includeProxy ? row.proxy : 0) + (this.includeLoaned ? row.loaned : 0),
+                        }))
+                        .filter((item) => item.quantity > 0);
+                },
+
+                get total() {
+                    return this.items.reduce((sum, item) => sum + item.quantity, 0);
+                },
+
+                get text() {
+                    return this.items
+                        .map(({ row, quantity }) => `${quantity}x ${row.expansion} ${row.number} ${row.name}${row.title ? ' - ' + row.title : ''} (${row.rarity})`)
+                        .join('\n');
+                },
+
+                flash(message) {
+                    this.note = message;
+                    setTimeout(() => (this.note = ''), 2500);
+                },
+
+                async copy() {
+                    try {
+                        await navigator.clipboard.writeText(this.text);
+                        this.flash('Copiato');
+                    } catch (e) {
+                        // senza Clipboard API (pagina non sicura) si copia dall'anteprima
+                        this.$refs.preview.select();
+                        this.flash(document.execCommand('copy') ? 'Copiato' : 'Copia non riuscita');
+                    }
+                },
+
+                download() {
+                    const url = URL.createObjectURL(new Blob([this.text + '\n'], { type: 'text/plain;charset=utf-8' }));
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = fileName + '.txt';
+                    document.body.appendChild(link);
+                    link.click();
+                    link.remove();
+                    URL.revokeObjectURL(url);
+                },
+            }));
+        });
+
+        // Azioni sulle righe (piani 20, 21, 22 e 23: acquisti, proxy, prestiti). Ogni azione è una richiesta al server; poi la pagina si ricarica
         // perché mancanti/presenti/impegnate si calcolano lato server (DeckGapCalculator), conservando lo scorrimento.
         const GAP_SCROLL_KEY = 'gapScroll';
+        const GAP_DECK_ID = {{ $deck->id }}; // i prestiti sono per mazzo
 
         const gapSend = async (url, method, payload) => {
             const response = await fetch(url, {
@@ -216,7 +379,7 @@
                 return;
             }
 
-            // Prestito: nome e copie stanno nel riquadro della stessa riga
+            // Prestito: nome e copie stanno nel riquadro della stessa riga; il prestito vale per il mazzo di questa pagina
             const loan = event.target.closest('[data-gap-loan]');
             if (loan) {
                 const panel = loan.closest('[data-loan-panel]');
@@ -226,6 +389,7 @@
 
                 gapRun(loan, "{{ route('loans.store') }}", 'POST', {
                     card_id: loan.dataset.card,
+                    deck_id: GAP_DECK_ID,
                     lender_name: name.value.trim(),
                     quantity: parseInt(quantity.value, 10)
                 });

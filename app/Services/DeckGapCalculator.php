@@ -5,47 +5,69 @@ namespace App\Services;
 use App\Models\CardLoan;
 use App\Models\CollectionCard;
 use App\Models\Deck;
-use App\Models\DeckCard;
 use App\Models\ProxyCard;
 use App\Models\User;
 
 class DeckGapCalculator
 {
     /**
-     * Copies missing / reserved elsewhere / present / covered by proxies / covered by loans, per ORIGINAL card: the copies of every variant owned by the user count as copies of the original.
-     * Copie mancanti / impegnate altrove / presenti / coperte da proxy / coperte da prestiti, per carta ORIGINALE: le copie di ogni variante possedute dall'utente contano come copie dell'originale.
+     * Copies needed / present / covered by loans / covered by proxies / held by other decks / missing, per ORIGINAL card: the copies of every variant owned by the user count as copies of the original.
+     * Copie richieste / presenti / coperte da prestiti / coperte da proxy / impegnate in altri mazzi / mancanti, per carta ORIGINALE: le copie di ogni variante possedute dall'utente contano come copie dell'originale.
      *
-     * Sources of copies, in consumption order: real copies (collection), proxies, loans. The copies reserved by the user's other assembled decks are subtracted in that same order, and what is left covers this deck in that same order.
-     * Fonti di copie, in ordine di consumo: copie vere (collezione), proxy, prestiti. Le copie impegnate dagli altri mazzi assemblati dell'utente si sottraggono in quell'ordine, e quello che resta copre questo mazzo nello stesso ordine.
+     * Sources of copies, in consumption order, for EVERY deck: real copies (collection), loans, proxies. Real copies and proxies are shared by all the decks of the user; a loan is recorded for ONE deck and covers only that deck.
+     * Fonti di copie, in ordine di consumo, per OGNI mazzo: copie vere (collezione), prestiti, proxy. Copie vere e proxy sono condivise da tutti i mazzi dell'utente; un prestito è segnato per UN mazzo e copre solo quello.
      *
-     * `present` counts real copies only, `proxy` the copies covered by proxies, `loaned` the ones covered by loans.
-     * `present` conta solo le copie vere, `proxy` le copie coperte da proxy, `loaned` quelle coperte da prestiti.
+     * The other assembled decks of the user are served first, in id order (each one takes real copies, then its own loans, then proxies); this deck is served with what is left. What this deck still lacks is "held elsewhere" for as many copies as the other decks took from the shared pools, "missing" for the rest.
+     * Gli altri mazzi assemblati dell'utente si servono prima, in ordine di id (ognuno prende copie vere, poi i suoi prestiti, poi proxy); questo mazzo si serve con quello che resta. Quello che gli manca ancora è "impegnato altrove" per tante copie quante gli altri mazzi ne hanno prese dai serbatoi condivisi, "mancante" per il resto.
      *
-     * @return array{missing: array<string,int>, reservedElsewhere: array<string,int>, present: array<string,int>, proxy: array<string,int>, loaned: array<string,int>}
+     * `present` counts real copies only, `loaned` the copies covered by loans, `proxy` the ones covered by proxies, `needed` the copies the deck asks for. `otherDecks` lists, for every card of this deck, the other assembled decks that also contain it.
+     * `present` conta solo le copie vere, `loaned` le copie coperte da prestiti, `proxy` quelle coperte da proxy, `needed` le copie che il mazzo richiede. `otherDecks` elenca, per ogni carta di questo mazzo, gli altri mazzi assemblati che la contengono.
+     *
+     * @return array{needed: array<string,int>, missing: array<string,int>, reservedElsewhere: array<string,int>, present: array<string,int>, proxy: array<string,int>, loaned: array<string,int>, otherDecks: array<string, list<array{deck: string, version: int, quantity: int}>>}
      */
     public function forDeck(Deck $deck, User $user): array
     {
-        // Il mazzo ha solo originali; un mazzo vecchio con l'id di una variante si riconduce comunque all'originale
-        $required = $deck->cards
-            ->groupBy(fn ($card) => $card->original_card_id ?? $card->id)
-            ->map(fn ($cards) => $cards->sum(fn ($card) => (int) $card->pivot->quantity));
+        $required = $this->requiredCopies($deck);
 
         // Copie possedute per carta originale: la riga dell'originale più quelle di tutte le sue varianti
-        $owned = CollectionCard::where('collection_cards.user_id', $user->id)
+        $realPool = CollectionCard::where('collection_cards.user_id', $user->id)
             ->join('cards', 'cards.id', '=', 'collection_cards.card_id')
             ->selectRaw('COALESCE(cards.original_card_id, cards.id) as base_id, SUM(collection_cards.quantity) as qty')
             ->groupByRaw('COALESCE(cards.original_card_id, cards.id)')
-            ->pluck('qty', 'base_id');
+            ->pluck('qty', 'base_id')
+            ->map(fn ($qty) => (int) $qty)
+            ->all();
 
-        // Proxy e prestiti dell'utente, sempre per carta originale (i prestiti di più persone si sommano)
-        $proxies = ProxyCard::where('user_id', $user->id)->pluck('quantity', 'card_id');
-        $loans = CardLoan::where('user_id', $user->id)
-            ->selectRaw('card_id, SUM(quantity) as qty')->groupBy('card_id')->pluck('qty', 'card_id');
+        // Proxy dell'utente, sempre per carta originale
+        $proxyPool = ProxyCard::where('user_id', $user->id)->pluck('quantity', 'card_id')
+            ->map(fn ($qty) => (int) $qty)
+            ->all();
 
-        // copie già impegnate nei mazzi assemblati dell'utente, escluso il mazzo che si sta guardando
-        $reserved = DeckCard::whereHas('deck', fn ($q) => $q->where('user_id', $user->id)
-            ->where('assembled', true)->where('id', '!=', $deck->id))
-            ->selectRaw('card_id, SUM(quantity) as qty')->groupBy('card_id')->pluck('qty', 'card_id');
+        // Prestiti dell'utente per mazzo e carta originale (i prestiti di più persone si sommano): chiave "{mazzo}|{carta}"
+        $loans = CardLoan::where('user_id', $user->id)->whereNotNull('deck_id')
+            ->selectRaw('deck_id, card_id, SUM(quantity) as qty')->groupBy('deck_id', 'card_id')->get()
+            ->mapWithKeys(fn ($row) => ["{$row->deck_id}|{$row->card_id}" => (int) $row->qty])
+            ->all();
+
+        // Gli altri mazzi assemblati dell'utente (escluso quello che si sta guardando) prendono per primi dai serbatoi condivisi
+        $takenByOthers = [];
+        $otherDecks = [];
+        $others = Deck::with('cards')->where('user_id', $user->id)->where('assembled', true)
+            ->where('id', '!=', $deck->id)->orderBy('id')->get();
+
+        foreach ($others as $other) {
+            foreach ($this->requiredCopies($other) as $cardId => $needed) {
+                [$usedReal, , $usedProxy] = $this->consume($needed, $realPool[$cardId] ?? 0, $loans["{$other->id}|{$cardId}"] ?? 0, $proxyPool[$cardId] ?? 0);
+
+                $realPool[$cardId] = ($realPool[$cardId] ?? 0) - $usedReal;
+                $proxyPool[$cardId] = ($proxyPool[$cardId] ?? 0) - $usedProxy;
+                $takenByOthers[$cardId] = ($takenByOthers[$cardId] ?? 0) + $usedReal + $usedProxy;
+
+                if ($required->has($cardId)) {
+                    $otherDecks[$cardId][] = ['deck' => $other->name, 'version' => (int) $other->version, 'quantity' => $needed];
+                }
+            }
+        }
 
         $missing = [];
         $reservedElsewhere = [];
@@ -54,49 +76,69 @@ class DeckGapCalculator
         $loaned = [];
 
         foreach ($required as $cardId => $needed) {
-            $realQty = (int) ($owned[$cardId] ?? 0);
-            $proxyQty = (int) ($proxies[$cardId] ?? 0);
-            $loanQty = (int) ($loans[$cardId] ?? 0);
-            $reservedQty = (int) ($reserved[$cardId] ?? 0);
-
-            // le copie impegnate altrove consumano prima le vere, poi le proxy, poi i prestiti
-            $toTake = $reservedQty;
-            $realFree = max(0, $realQty - $toTake);
-            $toTake = max(0, $toTake - $realQty);
-            $proxyFree = max(0, $proxyQty - $toTake);
-            $toTake = max(0, $toTake - $proxyQty);
-            $loanFree = max(0, $loanQty - $toTake);
-
-            // quello che resta copre il mazzo, nello stesso ordine
-            $usedReal = min($needed, $realFree);
-            $usedProxy = min($needed - $usedReal, $proxyFree);
-            $usedLoan = min($needed - $usedReal - $usedProxy, $loanFree);
+            [$usedReal, $usedLoan, $usedProxy] = $this->consume($needed, $realPool[$cardId] ?? 0, $loans["{$deck->id}|{$cardId}"] ?? 0, $proxyPool[$cardId] ?? 0);
 
             if ($usedReal > 0) {
                 $present[$cardId] = $usedReal;
             }
-            if ($usedProxy > 0) {
-                $proxy[$cardId] = $usedProxy;
-            }
             if ($usedLoan > 0) {
                 $loaned[$cardId] = $usedLoan;
             }
+            if ($usedProxy > 0) {
+                $proxy[$cardId] = $usedProxy;
+            }
 
-            $shortfall = $needed - $usedReal - $usedProxy - $usedLoan;
+            $shortfall = $needed - $usedReal - $usedLoan - $usedProxy;
             if ($shortfall <= 0) {
                 continue;
             }
 
-            $reservedContribution = min($shortfall, $reservedQty);
+            $held = min($shortfall, $takenByOthers[$cardId] ?? 0);
 
-            if ($reservedContribution > 0) {
-                $reservedElsewhere[$cardId] = $reservedContribution;
+            if ($held > 0) {
+                $reservedElsewhere[$cardId] = $held;
             }
-            if (($trulyMissing = $shortfall - $reservedContribution) > 0) {
+            if (($trulyMissing = $shortfall - $held) > 0) {
                 $missing[$cardId] = $trulyMissing;
             }
         }
 
-        return compact('missing', 'reservedElsewhere', 'present', 'proxy', 'loaned');
+        return [
+            'needed' => $required->all(),
+            'missing' => $missing,
+            'reservedElsewhere' => $reservedElsewhere,
+            'present' => $present,
+            'proxy' => $proxy,
+            'loaned' => $loaned,
+            'otherDecks' => $otherDecks,
+        ];
+    }
+
+    /**
+     * Copies a deck asks for, per ORIGINAL card (the deck has only originals; an old deck holding a variant id is brought back to its original)
+     * Copie che un mazzo richiede, per carta ORIGINALE (il mazzo ha solo originali; un mazzo vecchio con l'id di una variante si riconduce comunque all'originale)
+     *
+     * @return \Illuminate\Support\Collection<string, int>
+     */
+    protected function requiredCopies(Deck $deck)
+    {
+        return $deck->cards
+            ->groupBy(fn ($card) => $card->original_card_id ?? $card->id)
+            ->map(fn ($cards) => $cards->sum(fn ($card) => (int) $card->pivot->quantity));
+    }
+
+    /**
+     * Splits `$needed` copies between real copies, loans and proxies, in this order
+     * Divide `$needed` copie tra copie vere, prestiti e proxy, in quest'ordine
+     *
+     * @return array{0: int, 1: int, 2: int} [real, loan, proxy]
+     */
+    protected function consume(int $needed, int $real, int $loan, int $proxy): array
+    {
+        $usedReal = min($needed, max(0, $real));
+        $usedLoan = min($needed - $usedReal, max(0, $loan));
+        $usedProxy = min($needed - $usedReal - $usedLoan, max(0, $proxy));
+
+        return [$usedReal, $usedLoan, $usedProxy];
     }
 }
