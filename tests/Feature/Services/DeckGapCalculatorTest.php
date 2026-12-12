@@ -83,7 +83,7 @@ function ownProxies(User $user, $card, int $quantity): void
     ProxyCard::create(['user_id' => $user->id, 'card_id' => $card->id, 'quantity' => $quantity]);
 }
 
-it('le proxy coprono le copie mancanti e non contano come copie presenti', function () {
+it('le proxy non coprono le copie mancanti: le segnalano soltanto', function () {
     $user = User::factory()->create();
     $card = makeCard();
     $deck = makeDeck($user, [[$card, 3]]);
@@ -94,10 +94,10 @@ it('le proxy coprono le copie mancanti e non contano come copie presenti', funct
 
     expect($gap['present'])->toEqual([$card->id => 1])
         ->and($gap['proxy'])->toEqual([$card->id => 1])
-        ->and($gap['missing'])->toEqual([$card->id => 1]);
+        ->and($gap['missing'])->toEqual([$card->id => 2]);
 });
 
-it('le proxy da sole possono coprire tutto il mazzo', function () {
+it('con sole proxy il mazzo risulta tutto mancante', function () {
     $user = User::factory()->create();
     $card = makeCard();
     $deck = makeDeck($user, [[$card, 2]]);
@@ -107,7 +107,7 @@ it('le proxy da sole possono coprire tutto il mazzo', function () {
 
     expect($gap['present'])->toBe([])
         ->and($gap['proxy'])->toEqual([$card->id => 2])
-        ->and($gap['missing'])->toBe([]);
+        ->and($gap['missing'])->toEqual([$card->id => 2]);
 });
 
 it('le proxy non si usano se le copie vere bastano', function () {
@@ -151,7 +151,22 @@ it('se l\'altro mazzo assemblato usa solo la copia vera restano libere le proxy'
 
     expect($gap['present'])->toBe([])
         ->and($gap['proxy'])->toEqual([$card->id => 1])
+        ->and($gap['reservedElsewhere'])->toEqual([$card->id => 1])
         ->and($gap['missing'])->toBe([]);
+});
+
+it('una proxy usata da un altro mazzo assemblato non è proposta e non rende la carta impegnata', function () {
+    $user = User::factory()->create();
+    $card = makeCard();
+    makeDeck($user, [[$card, 1]], ['name' => 'Altro mazzo', 'assembled' => true]);
+    $deck = makeDeck($user, [[$card, 1]], ['name' => 'Questo mazzo']);
+    ownProxies($user, $card, 1);
+
+    $gap = app(DeckGapCalculator::class)->forDeck($deck->load('cards'), $user);
+
+    expect($gap['proxy'])->toBe([])
+        ->and($gap['reservedElsewhere'])->toBe([])
+        ->and($gap['missing'])->toEqual([$card->id => 1]);
 });
 
 it('le proxy di un altro utente non contano', function () {
@@ -212,7 +227,7 @@ it('le copie si consumano nell\'ordine vere, prestiti, proxy', function () {
         ->and($gap['missing'])->toBe([]);
 });
 
-it('una proxy copre solo quello che copie vere e prestiti non coprono', function () {
+it('una proxy è segnalata solo per quello che copie vere e prestiti non coprono', function () {
     $user = User::factory()->create();
     $card = makeCard();
     $deck = makeDeck($user, [[$card, 3]]);
@@ -225,7 +240,7 @@ it('una proxy copre solo quello che copie vere e prestiti non coprono', function
     expect($gap['present'])->toEqual([$card->id => 1])
         ->and($gap['loaned'])->toEqual([$card->id => 1])
         ->and($gap['proxy'])->toEqual([$card->id => 1])
-        ->and($gap['missing'])->toBe([]);
+        ->and($gap['missing'])->toEqual([$card->id => 1]);
 });
 
 it('un prestito sostituisce la proxy nel mazzo da torneo senza toglierla dal profilo', function () {
@@ -292,10 +307,10 @@ it('un altro mazzo assemblato prende le copie vere, poi i suoi prestiti, poi le 
 
     $gap = app(DeckGapCalculator::class)->forDeck($deck->load('cards'), $user);
 
-    // l'altro mazzo usa la copia vera e il suo prestito: la proxy resta libera per questo mazzo
+    // l'altro mazzo usa la copia vera e il suo prestito: la proxy resta libera per questo mazzo, che però la carta non ce l'ha
     expect($gap['proxy'])->toEqual([$card->id => 1])
         ->and($gap['present'])->toBe([])
-        ->and($gap['reservedElsewhere'])->toBe([])
+        ->and($gap['reservedElsewhere'])->toEqual([$card->id => 1])
         ->and($gap['missing'])->toBe([]);
 });
 

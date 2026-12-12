@@ -33,7 +33,7 @@
         </div>
     @endif
 
-    {{-- Proxy: ne aggiunge 1 (le proxy sono dell'utente, per carta originale, e coprono le copie mancanti) --}}
+    {{-- Proxy: ne aggiunge 1 (le proxy sono dell'utente, per carta originale; non coprono le copie mancanti, che restano tali) --}}
     @if ($proxy)
         <button type="button" data-gap-proxy data-card="{{ $card->id }}" data-delta="1"
             class="rounded-md bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-violet-700 disabled:opacity-50">

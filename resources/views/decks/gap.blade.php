@@ -1,6 +1,7 @@
 @php
     // chiavi di $quantities, titolo, colore del badge ed etichetta: una sezione per ogni lista mostrata
-    // `actions` = pulsanti Comprata/Proxy/Prestito; `remove` = "−1 proxy"; `loan` = pulsante Prestito (anche sulle righe coperte da proxy); `loans` = righe dei prestiti con "Restituita"; `all` = vista "Tutte"
+    // `actions` = pulsanti Comprata/Proxy/Prestito; `loans` = righe dei prestiti con "Restituita"; `all` = vista "Tutte"
+    // le proxy non coprono le carte: sulle righe mancanti/impegnate c'è l'avviso "Proxy utilizzabile" con "−1 proxy"
     $sections = match ($mode) {
         'tutte' => [
             [
@@ -26,15 +27,6 @@
                 'empty' => 'Nessuna carta del mazzo è coperta da prestiti.',
                 'loans' => true,
             ],
-            [
-                'key' => 'proxy',
-                'title' => 'Coperte da proxy',
-                'color' => '#7c3aed',
-                'label' => 'Proxy',
-                'empty' => 'Nessuna carta del mazzo è coperta da proxy.',
-                'remove' => 'proxy',
-                'loan' => true,
-            ],
         ],
         default => [
             [
@@ -56,13 +48,13 @@
         ],
     };
 
-    // badge della vista "Tutte": chiavi di $breakdown, nell'ordine in cui si consumano le copie
+    // badge della vista "Tutte": chiavi di $breakdown; "proxy" per ultima perché non è una quota a sé, sta dentro impegnate + mancanti
     $allBadges = [
         'present' => ['label' => 'Presente', 'color' => '#16a34a'],
         'loaned' => ['label' => 'Prestito', 'color' => '#0d9488'],
-        'proxy' => ['label' => 'Proxy', 'color' => '#7c3aed'],
         'reserved' => ['label' => 'In un altro mazzo', 'color' => '#d97706'],
         'missing' => ['label' => 'Mancante', 'color' => '#dc2626'],
+        'proxy' => ['label' => 'Proxy utilizzabile', 'color' => '#7c3aed'],
     ];
 
     $tabs = ['mancanti' => 'Carte mancanti', 'presenti' => 'Carte presenti', 'tutte' => 'Tutte'];
@@ -71,7 +63,7 @@
         'Richieste dal mazzo' => $summary['needed'],
         'Presenti' => $summary['present'],
         'Prestiti' => $summary['loaned'],
-        'Proxy' => $summary['proxy'],
+        'Proxy utilizzabili' => $summary['proxy'],
         'Impegnate altrove' => $summary['reserved'],
         'Mancanti' => $summary['missing'],
     ];
@@ -102,7 +94,7 @@
         <div class="mx-auto max-w-5xl space-y-6 px-4 sm:px-6 lg:px-8">
             <p class="text-sm text-gray-500 dark:text-gray-400">
                 Il confronto usa la <strong>tua</strong> collezione, anche se il mazzo è di un altro utente.
-                Le copie si usano nell'ordine: possedute, prestate, proxy. I prestiti valgono solo per questo mazzo, le proxy per tutti i tuoi mazzi.
+                Le copie si usano nell'ordine: possedute, prestate. I prestiti valgono solo per questo mazzo. Le proxy non contano: quelle carte restano tra le mancanti, con l'avviso che puoi usare la proxy.
             </p>
 
             {{-- Riepilogo in copie --}}
@@ -115,18 +107,18 @@
                 @endforeach
             </dl>
 
-            {{-- Lista da copiare o scaricare: le mancanti del tutto e quelle impegnate altrove contano come mancanti; proxy e prestiti si aggiungono con le caselle --}}
+            {{-- Lista da copiare o scaricare: le mancanti del tutto e quelle impegnate altrove contano come mancanti, anche se c'è una proxy (una casella le esclude); i prestiti si aggiungono con la casella --}}
             <div class="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800"
                 x-data="gapExport({{ \Illuminate\Support\Js::from($exportRows) }}, {{ \Illuminate\Support\Js::from($rarities) }}, {{ \Illuminate\Support\Js::from($exportName) }})">
                 <h3 class="font-semibold text-gray-800 dark:text-gray-100">Lista da copiare o scaricare</h3>
 
                 @if (count($exportRows) === 0)
-                    <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">Non c'è nessuna carta da elencare: non ti manca nulla e non hai proxy né prestiti per questo mazzo.</p>
+                    <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">Non c'è nessuna carta da elencare: non ti manca nulla e non hai prestiti per questo mazzo.</p>
                 @else
                     <div class="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm text-gray-700 dark:text-gray-200">
                         <label class="inline-flex items-center gap-2">
-                            <input type="checkbox" x-model="includeProxy" class="rounded border-gray-300 dark:border-gray-600 dark:bg-gray-900">
-                            Includi le copie coperte da proxy
+                            <input type="checkbox" x-model="excludeProxy" class="rounded border-gray-300 dark:border-gray-600 dark:bg-gray-900">
+                            Escludi quelle di cui ho una proxy
                         </label>
                         <label class="inline-flex items-center gap-2">
                             <input type="checkbox" x-model="includeLoaned" class="rounded border-gray-300 dark:border-gray-600 dark:bg-gray-900">
@@ -200,17 +192,24 @@
                                     $held = $otherDecks[$card->id] ?? [];
                                     $lines = $loanLines[$card->id] ?? collect();
 
+                                    $rowProxy = 0; // copie di questa riga per cui c'è una proxy
                                     if ($section['all'] ?? false) {
-                                        // vista "Tutte": i pulsanti dipendono da cosa manca e da cosa è coperto da proxy
+                                        // vista "Tutte": i pulsanti dipendono da cosa manca e da quante proxy ci sono
                                         $shortfall = ($b['reserved'] ?? 0) + ($b['missing'] ?? 0);
-                                        $canBuy = $canProxy = $shortfall > 0;
-                                        $canLoan = $shortfall > 0 || ($b['proxy'] ?? 0) > 0;
+                                        $canBuy = $canLoan = $shortfall > 0;
+                                        $canProxy = $shortfall > ($b['proxy'] ?? 0);
                                         $canRemoveProxy = ($b['proxy'] ?? 0) > 0;
                                         $showLines = $lines->isNotEmpty();
                                     } else {
-                                        $canBuy = $canProxy = (bool) ($section['actions'] ?? false);
-                                        $canLoan = $canBuy || ($section['loan'] ?? false);
-                                        $canRemoveProxy = ($section['remove'] ?? null) === 'proxy';
+                                        $actions = (bool) ($section['actions'] ?? false);
+                                        if ($actions) {
+                                            // le proxy si assegnano prima alle mancanti, quelle che avanzano alle impegnate: così non si contano due volte
+                                            $toMissing = min($b['proxy'] ?? 0, $b['missing'] ?? 0);
+                                            $rowProxy = $section['key'] === 'missing' ? $toMissing : ($b['proxy'] ?? 0) - $toMissing;
+                                        }
+                                        $canBuy = $canLoan = $actions;
+                                        $canProxy = $actions && $quantities[$section['key']][$card->id] > $rowProxy;
+                                        $canRemoveProxy = $rowProxy > 0;
                                         $showLines = (bool) ($section['loans'] ?? false);
                                     }
                                     $hasActions = $canBuy || $canProxy || $canLoan || $canRemoveProxy || $showLines || count($held) > 0;
@@ -225,7 +224,12 @@
                                             @endforeach
                                         </span>
                                     @else
-                                        <x-badge :color="$section['color']">{{ $section['label'] }}</x-badge>
+                                        <span class="flex flex-wrap justify-end gap-1">
+                                            <x-badge :color="$section['color']">{{ $section['label'] }}</x-badge>
+                                            @if ($rowProxy > 0)
+                                                <x-badge :color="$allBadges['proxy']['color']">{{ $allBadges['proxy']['label'] }} ×{{ $rowProxy }}</x-badge>
+                                            @endif
+                                        </span>
                                     @endif
                                     @if ($hasActions)
                                         <x-slot:actions>
@@ -275,18 +279,18 @@
         document.addEventListener('alpine:init', () => {
             Alpine.data('gapExport', (rows, rarities, fileName) => ({
                 rows,
-                includeProxy: false,
+                excludeProxy: false,
                 includeLoaned: false,
                 selected: [...rarities],
                 note: '',
 
-                // righe da elencare con la quantità richiesta: mancanti (anche impegnate altrove) + proxy e prestiti se scelti, solo per le rarità selezionate
+                // righe da elencare con la quantità richiesta: mancanti (anche impegnate altrove), meno quelle con proxy se escluse, più i prestiti se scelti, solo per le rarità selezionate
                 get items() {
                     return this.rows
                         .filter((row) => this.selected.includes(row.rarity))
                         .map((row) => ({
                             row,
-                            quantity: row.missing + (this.includeProxy ? row.proxy : 0) + (this.includeLoaned ? row.loaned : 0),
+                            quantity: row.missing - (this.excludeProxy ? row.proxy : 0) + (this.includeLoaned ? row.loaned : 0),
                         }))
                         .filter((item) => item.quantity > 0);
                 },

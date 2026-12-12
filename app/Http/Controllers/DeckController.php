@@ -517,7 +517,7 @@ class DeckController extends Controller
 
         $quantities = match ($mode) {
             'tutte' => ['all' => $gap['needed']],
-            'presenti' => ['present' => $gap['present'], 'loaned' => $gap['loaned'], 'proxy' => $gap['proxy']],
+            'presenti' => ['present' => $gap['present'], 'loaned' => $gap['loaned']],
             default => ['missing' => $gap['missing'], 'reserved' => $gap['reservedElsewhere']],
         };
 
@@ -548,8 +548,8 @@ class DeckController extends Controller
         // altri mazzi assemblati che contengono le carte del mazzo (riga "Anche in")
         $otherDecks = $gap['otherDecks'];
 
-        // lista da copiare/scaricare: le copie mancanti del tutto e quelle impegnate altrove contano entrambe come mancanti; proxy e prestiti si aggiungono dalla pagina con le caselle
-        $exportIds = collect(['missing', 'reservedElsewhere', 'proxy', 'loaned'])->flatMap(fn ($key) => array_keys($gap[$key]))->unique()->values();
+        // lista da copiare/scaricare: le copie mancanti del tutto e quelle impegnate altrove contano entrambe come mancanti (anche se c'è una proxy, che dalla pagina si può escludere); i prestiti si aggiungono con la casella
+        $exportIds = collect(['missing', 'reservedElsewhere', 'loaned'])->flatMap(fn ($key) => array_keys($gap[$key]))->unique()->values();
         $exportCards = Card::whereIn('id', $exportIds)->get();
         // cifre del numero più alto di ogni espansione: i numeri si riempiono di zeri fino a quella lunghezza (DB::table, per non applicare l'ordinamento di default di CardBuilder a una query con GROUP BY)
         $maxNumbers = DB::table('cards')->whereNull('original_card_id')->whereIn('expansion', $exportCards->pluck('expansion')->unique()->values())

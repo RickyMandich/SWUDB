@@ -438,6 +438,15 @@
 - [ ] Provare a mano nel browser: Copia e Scarica .txt con le tre combinazioni di caselle, vista "Tutte", prestito su una carta coperta da proxy
 - Limite noto: i prestiti segnati da un utente su un mazzo di un altro restano sulla versione che guardava, non seguono le nuove versioni dell'autore
 
+## 24 — Le proxy non coprono le carte mancanti ✅ `implementationPlan-V-24-proxyNonContano.md` (codice applicato il 2026-12-12; resta da rilanciare la suite da host)
+- [x] Step 1 `DeckGapCalculator`: le proxy non si sottraggono dalle mancanti; `proxy` = copie scoperte con una proxy libera; "impegnate altrove" solo copie vere
+- [x] Step 2 `DeckController::gap`: vista "presenti" senza proxy
+- [x] Step 3 Vista: via "Coperte da proxy", badge "Proxy utilizzabile ×N" con "−1 proxy", casella "Escludi quelle di cui ho una proxy", tessera "Proxy utilizzabili"
+- [x] Step 4 Test aggiornati (`DeckGapCalculatorTest`, `DeckGapTest`, `ProxyTest`)
+- [x] Step 5 README e `todo.md`
+- [ ] Rilanciare la suite da host (`composer test`)
+- [ ] Provare a mano nel browser: riga con proxy nelle mancanti e nella vista "Tutte", lista da copiare con e senza la casella
+
 ## Backlog (non pianificato in dettaglio)
 - Condivisione social dei mazzi
 - Tag personalizzati per i mazzi (Aggro/Control/Budget/Meta)

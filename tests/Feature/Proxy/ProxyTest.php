@@ -78,7 +78,7 @@ test('each user changes only their own proxies', function () {
         ->and(ProxyCard::sole()->quantity)->toEqual(2);
 });
 
-test('the gap page shows the proxy button on missing cards and the remove button on covered ones', function () {
+test('a proxy does not cover the card: it stays missing with the remove proxy button', function () {
     $user = User::factory()->create(['name' => 'proxyuser']);
     $card = makeCard();
     $deck = makeDeck($user, [[$card, 1]], ['name' => 'mazzo-proxy']);
@@ -90,9 +90,8 @@ test('the gap page shows the proxy button on missing cards and the remove button
 
     $page = $this->actingAs($user)->get(route('decks.gap', [$user->name, $deck->name]));
     expect($page->viewData('summary')['proxy'])->toBe(1)
-        ->and($page->viewData('summary')['missing'])->toBe(0);
+        ->and($page->viewData('summary')['missing'])->toBe(1);
 
-    $this->actingAs($user)->get(route('decks.gap', [$user->name, $deck->name]).'?mostra=presenti')->assertOk()
-        ->assertSee('Coperte da proxy')
+    $page->assertSee('Proxy utilizzabile')
         ->assertSee('data-gap-proxy data-card="'.$card->id.'" data-delta="-1"', false);
 });

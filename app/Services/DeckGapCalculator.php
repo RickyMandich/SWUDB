@@ -11,17 +11,17 @@ use App\Models\User;
 class DeckGapCalculator
 {
     /**
-     * Copies needed / present / covered by loans / covered by proxies / held by other decks / missing, per ORIGINAL card: the copies of every variant owned by the user count as copies of the original.
-     * Copie richieste / presenti / coperte da prestiti / coperte da proxy / impegnate in altri mazzi / mancanti, per carta ORIGINALE: le copie di ogni variante possedute dall'utente contano come copie dell'originale.
+     * Copies needed / present / covered by loans / held by other decks / missing / replaceable with a proxy, per ORIGINAL card: the copies of every variant owned by the user count as copies of the original.
+     * Copie richieste / presenti / coperte da prestiti / impegnate in altri mazzi / mancanti / sostituibili con una proxy, per carta ORIGINALE: le copie di ogni variante possedute dall'utente contano come copie dell'originale.
      *
      * Sources of copies, in consumption order, for EVERY deck: real copies (collection), loans, proxies. Real copies and proxies are shared by all the decks of the user; a loan is recorded for ONE deck and covers only that deck.
      * Fonti di copie, in ordine di consumo, per OGNI mazzo: copie vere (collezione), prestiti, proxy. Copie vere e proxy sono condivise da tutti i mazzi dell'utente; un prestito è segnato per UN mazzo e copre solo quello.
      *
-     * The other assembled decks of the user are served first, in id order (each one takes real copies, then its own loans, then proxies); this deck is served with what is left. What this deck still lacks is "held elsewhere" for as many copies as the other decks took from the shared pools, "missing" for the rest.
-     * Gli altri mazzi assemblati dell'utente si servono prima, in ordine di id (ognuno prende copie vere, poi i suoi prestiti, poi proxy); questo mazzo si serve con quello che resta. Quello che gli manca ancora è "impegnato altrove" per tante copie quante gli altri mazzi ne hanno prese dai serbatoi condivisi, "mancante" per il resto.
+     * The other assembled decks of the user are served first, in id order (each one takes real copies, then its own loans, then proxies); this deck is served with what is left. A proxy never covers a card: what this deck lacks after real copies and loans is "held elsewhere" for as many copies as the other decks took from the real copies, "missing" for the rest.
+     * Gli altri mazzi assemblati dell'utente si servono prima, in ordine di id (ognuno prende copie vere, poi i suoi prestiti, poi proxy); questo mazzo si serve con quello che resta. Una proxy non copre mai una carta: quello che a questo mazzo manca dopo copie vere e prestiti è "impegnato altrove" per tante copie quante gli altri mazzi ne hanno prese tra quelle vere, "mancante" per il resto.
      *
-     * `present` counts real copies only, `loaned` the copies covered by loans, `proxy` the ones covered by proxies, `needed` the copies the deck asks for. `otherDecks` lists, for every card of this deck, the other assembled decks that also contain it.
-     * `present` conta solo le copie vere, `loaned` le copie coperte da prestiti, `proxy` quelle coperte da proxy, `needed` le copie che il mazzo richiede. `otherDecks` elenca, per ogni carta di questo mazzo, gli altri mazzi assemblati che la contengono.
+     * `present` counts real copies only, `loaned` the copies covered by loans, `needed` the copies the deck asks for. `proxy` counts the copies among `missing` + `reservedElsewhere` for which a free proxy exists: it is a subset of them, not an extra share. `otherDecks` lists, for every card of this deck, the other assembled decks that also contain it.
+     * `present` conta solo le copie vere, `loaned` le copie coperte da prestiti, `needed` le copie che il mazzo richiede. `proxy` conta, tra le copie `missing` + `reservedElsewhere`, quelle per cui c'è una proxy libera: è un loro sottoinsieme, non una quota in più. `otherDecks` elenca, per ogni carta di questo mazzo, gli altri mazzi assemblati che la contengono.
      *
      * @return array{needed: array<string,int>, missing: array<string,int>, reservedElsewhere: array<string,int>, present: array<string,int>, proxy: array<string,int>, loaned: array<string,int>, otherDecks: array<string, list<array{deck: string, version: int, quantity: int}>>}
      */
@@ -61,7 +61,7 @@ class DeckGapCalculator
 
                 $realPool[$cardId] = ($realPool[$cardId] ?? 0) - $usedReal;
                 $proxyPool[$cardId] = ($proxyPool[$cardId] ?? 0) - $usedProxy;
-                $takenByOthers[$cardId] = ($takenByOthers[$cardId] ?? 0) + $usedReal + $usedProxy;
+                $takenByOthers[$cardId] = ($takenByOthers[$cardId] ?? 0) + $usedReal; // le proxy non rendono una carta "impegnata altrove"
 
                 if ($required->has($cardId)) {
                     $otherDecks[$cardId][] = ['deck' => $other->name, 'version' => (int) $other->version, 'quantity' => $needed];
@@ -88,7 +88,7 @@ class DeckGapCalculator
                 $proxy[$cardId] = $usedProxy;
             }
 
-            $shortfall = $needed - $usedReal - $usedLoan - $usedProxy;
+            $shortfall = $needed - $usedReal - $usedLoan; // le proxy non coprono: la carta resta mancante
             if ($shortfall <= 0) {
                 continue;
             }
