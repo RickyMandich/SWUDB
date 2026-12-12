@@ -4,6 +4,7 @@
 > Una sezione per piano, stesso numero e stessi numeri di step. Quando un piano è finito: spuntare qui e rinominare il file in `implementationPlan-V-NN-...md`.
 
 ## Documentazione e infrastruttura trasversale
+- [x] Fix `403 invalid signature` sul link di verifica email in produzione: `trustProxies(at: '*')` in `bootstrap/app.php` (Traefik → nginx → php-fpm), README aggiornato (2026-12-11). Da verificare sulla VM dopo il prossimo deploy: nuova mail di verifica con link `https://` e click ok
 - [x] README.md sostituito con la documentazione reale del progetto
 - [x] README riallineato al codice e ai piani numerati (stato reale, icone, mail, vista dettaglio errore)
 - [x] README e `todo.md` riallineati al codice dopo la chiusura dello Step 10.1 del piano 05 (2026-10-08)
