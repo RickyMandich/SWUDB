@@ -473,7 +473,15 @@
   - [x] 27.5 Chiusura: README aggiornato, piano rinominato in V-27
   - [ ] A mano: cancellare `resources/views/dashboard.blade.php` e `resources/views/welcome.blade.php` (non le uso più, io non posso eliminare file)
   - [ ] Dopo il deploy: aprire il sito da non loggato, login/logout, registrare un account di prova, guardare le email di verifica e reset, incollare il link di una carta in una chat
-- [ ] 28 — Ricerca: testo, rarità, arena, nome anche nel sottotitolo; filtri sulla lista mazzi (`implementationPlan-28-ricerca.md`)
+- [x] 28 — Ricerca ✅ (`implementationPlan-V-28-ricerca.md`, codice applicato il 2026-12-15; suite in cloud sul branch `sviluppo`: 339 passati, 1 saltato)
+  - [x] 28.1 `CardSearch`: `testo`, `rarita`, `arene`, nome anche nel sottotitolo, opzioni `rarities` e `arenas`
+  - [x] 28.2 `<x-cards-filter>`: campo "Testo della carta" e badge Rarità e Arena (visibili in `/carte`, `/collezione` e nell'editor mazzi)
+  - [x] 28.3 Ricerca dell'editor mazzi: validazione di `testo`, `rarita.*`, `arene.*` (l'API `/api/cards/search` non valida a mano, prende i nuovi filtri da `FILTER_KEYS`)
+  - [x] 28.4 `Deck::latestVersions()` e `Deck::visibleTo()`
+  - [x] 28.5 Lista `/mazzi` con `cerca`, `leader`, `formato`, `miei`
+  - [x] 28.6 Test: `CardSearchTest`, `DeckPagesTest`, nuovo `DeckListFilterTest`
+  - [x] 28.7 README (filtri, limite sull'HTML, filtri lista mazzi, parametri API)
+  - [ ] A mano: filtro testo + rarità + arena su `/carte`, gli stessi campi nell'editor mazzi e in `/collezione`, filtri della lista mazzi da telefono
 - [ ] 29 — In quali mazzi è usata una carta (`implementationPlan-29-cartaUsataNeiMazzi.md`)
 - [ ] 30 — Probabilità di pescata (`implementationPlan-30-probabilitaPescata.md`)
 - [ ] 31 — Confronto tra mazzi e tra versioni (`implementationPlan-31-confrontoMazzi.md`)
