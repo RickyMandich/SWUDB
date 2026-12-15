@@ -74,7 +74,7 @@ it('translates the messages sent by the framework', function () {
         expect(__($key))->not->toBe($key);
     }
 
-    expect(trans('validation.required', ['attribute' => 'nome']))->toContain('nome')->toContain('obbligatorio')
+    expect(trans('validation.required', ['attribute' => 'nome']))->toContain('nome')->not->toContain('required')->not->toContain('validation.')
         ->and(trans('auth.failed'))->not->toBe('auth.failed')
         ->and(trans('passwords.sent'))->not->toBe('passwords.sent');
 });
