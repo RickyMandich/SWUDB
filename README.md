@@ -326,6 +326,8 @@ composer test
 
 I test girano anche su GitHub Actions a ogni push su `new` (job `test` di `.github/workflows/deploy-unlimiteddb.yml`, piano 19): se la suite fallisce, `build` e `deploy` non partono e il sito resta sulla versione precedente. Sul runner (PHP 8.2, Node 20, `.env` copiato da `.env.example`, `npm run build` per il manifest di Vite, `LOG_CHANNEL=null`) i test sono gli stessi di `composer test`; `phpunit.xml` forza SQLite in memoria, quindi non servono MariaDB né segreti.
 
+Sui **branch di sviluppo** (qualunque branch tranne `main` e `new`) la suite gira da sola a ogni push con `.github/workflows/test.yml`: stessi passi del job `test` del deploy (PHP 8.2, Node 20, `.env.example`, `npm run build`, `composer test`) ma senza build dell'immagine né deploy, così i problemi si vedono subito, prima di portare le modifiche su `new`. Un push nuovo sullo stesso branch annulla l'esecuzione ancora in corso. `new` è escluso perché ha già il job `test` dentro `deploy-unlimiteddb.yml`. I due workflow ripetono gli stessi passi: se cambiano (versioni di PHP/Node, estensioni, preparazione dell'ambiente) vanno aggiornati tutti e due.
+
 Su Windows, se si redirige l'output in un file non usare `:` nel nome (`> test_2026-10-04_09-18.log`): il `:` crea un
 alternate data stream NTFS e il file principale resta vuoto.
 
