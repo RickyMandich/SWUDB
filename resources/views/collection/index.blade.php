@@ -4,7 +4,7 @@
     </x-slot>
 
     <div class="mx-auto max-w-5xl px-4 py-6">
-        <x-cards-filter :aspects="$aspects" :traits="$traits" :types="$types" :expansions="$expansions" :filters="$filters"
+        <x-cards-filter :aspects="$aspects" :traits="$traits" :types="$types" :expansions="$expansions" :rarities="$rarities" :arenas="$arenas" :filters="$filters"
             :bounds="$bounds" :action="route('collection.index')" />
     </div>
 

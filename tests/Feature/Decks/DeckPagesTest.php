@@ -375,3 +375,18 @@ test('the menu links to the decks for everybody and to the collection only when 
         ->assertSee(route('decks.index'), false)
         ->assertSee(route('collection.index'), false);
 });
+
+test('card search accepts the text, rarity and arena filters and rejects unknown rarities', function () {
+    makeCard(['name' => 'Bersaglio', 'rarity' => 'Rara', 'arena' => 'Terra', 'text' => 'Sentinel']);
+    makeCard(['rarity' => 'Comune', 'arena' => 'Terra', 'text' => 'Sentinel']);
+    makeCard(['rarity' => 'Rara', 'arena' => 'Spazio', 'text' => 'Sentinel']);
+    [$user, $deck] = ownedDeck();
+    $url = route('decks.search-cards', [$user->name, $deck->name]);
+
+    $response = $this->actingAs($user)->getJson($url.'?testo=Sentinel&rarita[]=Rara&arene[]=Terra')->assertOk()->json();
+
+    expect($response['total'])->toBe(1)
+        ->and($response['data'][0]['name'])->toBe('Bersaglio');
+
+    $this->actingAs($user)->getJson($url.'?rarita[]=Mitica')->assertUnprocessable();
+});

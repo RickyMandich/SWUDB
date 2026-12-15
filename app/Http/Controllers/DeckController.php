@@ -46,18 +46,34 @@ class DeckController extends Controller
     /**
      * Elenca i mazzi pubblici più quelli dell'utente loggato
      */
-    public function index(): View
+    public function index(Request $request): View
     {
-        $decks = Deck::with('leaders', 'baseCard', 'user') // eager load: anteprima nella lista senza N+1
-            ->whereDoesntHave('nextVersion') // solo l'ultima versione di ogni catena
-            ->where(function ($q) {
-                $q->where('is_public', true)
-                    ->when(auth()->id(), fn ($q, $userId) => $q->orWhere('user_id', $userId));
-            })
-            ->latest()
-            ->paginate(20);
+        $user = $request->user();
+        $validated = $request->validate([
+            'cerca' => ['nullable', 'string', 'max:100'],
+            'leader' => ['nullable', 'string', 'max:100'],
+            'formato' => ['nullable', Rule::enum(DeckFormat::class)],
+            'miei' => ['nullable', 'boolean'],
+        ]);
 
-        return view('decks.index', compact('decks'));
+        $decks = Deck::with('leaders', 'baseCard', 'user') // eager load: anteprima nella lista senza N+1
+            ->latestVersions() // solo l'ultima versione di ogni catena
+            ->visibleTo($user)
+            ->when($validated['cerca'] ?? null, fn ($q, $nome) => $q->where('name', 'like', "%{$nome}%"))
+            ->when($validated['leader'] ?? null, fn ($q, $leader) => $q->whereHas('leaders', fn ($l) => $l->where(
+                fn ($l2) => $l2->where('cards.name', 'like', "%{$leader}%")->orWhere('cards.title', 'like', "%{$leader}%")
+            )))
+            ->when($validated['formato'] ?? null, fn ($q, $formato) => $q->where('format', $formato))
+            ->when($user && $request->boolean('miei'), fn ($q) => $q->where('user_id', $user->id))
+            ->latest()
+            ->paginate(20)
+            ->withQueryString();
+
+        return view('decks.index', [
+            'decks' => $decks,
+            'filters' => $validated,
+            'hasFilters' => collect($validated)->contains(fn ($v) => filled($v) && $v !== '0' && $v !== false),
+        ]);
     }
 
     public function create(): View
@@ -446,6 +462,11 @@ class DeckController extends Controller
             'nome' => ['nullable', 'string', 'max:100'],
             'tipi' => ['nullable', 'array'],
             'tipi.*' => ['string', Rule::in(self::DECK_CARD_TYPES)],
+            'testo' => ['nullable', 'string', 'max:100'],
+            'rarita' => ['nullable', 'array'],
+            'rarita.*' => ['string', Rule::in(CardSearch::RARITIES)],
+            'arene' => ['nullable', 'array'],
+            'arene.*' => ['string', 'max:50'],
             'page' => ['nullable', 'integer', 'min:1'],
         ]);
 

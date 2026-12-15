@@ -3,6 +3,10 @@
     'traits',
     'types',
     'expansions',
+    // Rarity and arena badges: left empty by pages that do not pass them
+    // Badge di rarità e arena: vuoti per le pagine che non li passano
+    'rarities' => [],
+    'arenas' => [],
     'filters',
     'action',
     // Embedded in another page (deck editor): the caller submits the form via attributes and "Azzera" empties it without reloading
@@ -20,7 +24,7 @@
     $sliders = ['cost' => 'costo', 'health' => 'vita', 'power' => 'potenza'];
 
     $hasFilters =
-        collect(['nome', 'espansioni', 'tipi', 'aspetti', 'tratti', 'unique_card'])->contains(
+        collect(['nome', 'testo', 'rarita', 'arene', 'espansioni', 'tipi', 'aspetti', 'tratti', 'unique_card'])->contains(
             fn($key) => filled($filters[$key] ?? null),
         ) ||
         collect($sliders)->contains(
@@ -47,6 +51,12 @@
                 <x-input-label for="nome" value="Nome" />
                 <x-text-input id="nome" placeholder="Scrivi per cercare..." name="nome" type="text"
                     class="mt-1 block w-full" :value="$filters['nome'] ?? ''" />
+            </div>
+
+            <div>
+                <x-input-label for="testo" value="Testo della carta" />
+                <x-text-input id="testo" placeholder="Es. esaurisci, Sentinella..." name="testo" type="text"
+                    class="mt-1 block w-full" :value="$filters['testo'] ?? ''" />
             </div>
 
             <x-multi-datalist name="espansioni" label="Espansione" :options="$expansions" :selected="$filters['espansioni'] ?? []" />
@@ -80,6 +90,38 @@
                             <label for="aspetto-{{ $aspect->id }}"
                                 class="inline-block cursor-pointer select-none rounded-md border-2 border-gray-300 dark:border-gray-600 bg-transparent px-2 py-1 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 peer-checked:bg-gray-600 dark:peer-checked:bg-gray-500 peer-checked:text-white dark:peer-checked:text-white">
                                 {{ $aspect->name }}
+                            </label>
+                        </span>
+                    @endforeach
+                </div>
+            </div>
+
+            <div>
+                <x-input-label value="Rarità" />
+                <div class="mt-1 flex flex-wrap gap-2">
+                    @foreach ($rarities as $value)
+                        <span>
+                            <input type="checkbox" name="rarita[]" value="{{ $value }}"
+                                id="rarita-{{ Str::slug($value) }}" class="hidden peer" @checked(in_array($value, (array) ($filters['rarita'] ?? [])))>
+                            <label for="rarita-{{ Str::slug($value) }}"
+                                class="inline-block cursor-pointer select-none rounded-md border-2 border-gray-300 dark:border-gray-600 bg-transparent px-2 py-1 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 peer-checked:bg-gray-600 dark:peer-checked:bg-gray-500 peer-checked:text-white dark:peer-checked:text-white">
+                                {{ $value }}
+                            </label>
+                        </span>
+                    @endforeach
+                </div>
+            </div>
+
+            <div>
+                <x-input-label value="Arena" />
+                <div class="mt-1 flex flex-wrap gap-2">
+                    @foreach ($arenas as $value)
+                        <span>
+                            <input type="checkbox" name="arene[]" value="{{ $value }}"
+                                id="arena-{{ Str::slug($value) }}" class="hidden peer" @checked(in_array($value, (array) ($filters['arene'] ?? [])))>
+                            <label for="arena-{{ Str::slug($value) }}"
+                                class="inline-block cursor-pointer select-none rounded-md border-2 border-gray-300 dark:border-gray-600 bg-transparent px-2 py-1 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 peer-checked:bg-gray-600 dark:peer-checked:bg-gray-500 peer-checked:text-white dark:peer-checked:text-white">
+                                {{ $value }}
                             </label>
                         </span>
                     @endforeach

@@ -58,7 +58,7 @@
                 <h3 class="mb-3 font-semibold text-gray-800 dark:text-gray-100">Aggiungi carte</h3>
 
                 <x-cards-filter embedded :open="false" :aspects="$aspects" :traits="$traits" :types="$types"
-                    :expansions="$expansions" :filters="[]" :bounds="$bounds" :action="route('decks.search-cards', [$deck->user->name, $deck->name])"
+                    :expansions="$expansions" :rarities="$rarities" :arenas="$arenas" :filters="[]" :bounds="$bounds" :action="route('decks.search-cards', [$deck->user->name, $deck->name])"
                     x-on:submit.prevent="search($event.target)" />
 
                 <p x-show="error" x-text="error" class="mt-3 text-sm text-red-600 dark:text-red-400"></p>
