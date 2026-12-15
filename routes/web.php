@@ -117,6 +117,7 @@ Route::get('/mazzo/{username}/{deckname}/versioni', [DeckController::class, 'ver
 Route::get('/mazzo/{username}/{deckname}/esporta/{format}/{version?}', [DeckController::class, 'export'])
     ->whereIn('format', ['txt', 'json'])->whereNumber('version')->name('decks.export');
 Route::get('/mazzo/{username}/{deckname}/statistiche/{version?}', [DeckController::class, 'statistics'])->whereNumber('version')->name('decks.statistics');
+Route::get('/mazzo/{username}/{deckname}/pescate/{version?}', [DeckController::class, 'draws'])->whereNumber('version')->name('decks.draws');
 Route::get('/mazzo/{username}/{deckname}/{version?}', [DeckController::class, 'show'])->whereNumber('version')->name('decks.show');
 
 Route::middleware(['auth', 'verified'])->group(function () {

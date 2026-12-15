@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\CardSearch;
 use App\Services\DeckExporter;
 use App\Services\DeckGapCalculator;
+use App\Services\DrawProbability;
 use App\Services\DeckValidation\DeckFormatValidatorFactory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -282,6 +283,62 @@ class DeckController extends Controller
         $stats = $this->getDeckStatisticsData($deck);
 
         return view('decks.show', compact('deck', 'validationErrors', 'isLatest') + $stats);
+    }
+
+    /**
+     * Draw probabilities of the deck (leader and base excluded): per card, and a summary of the opening hand
+     * Probabilità di pescata del mazzo (leader e base esclusi): per carta, e un riepilogo della mano iniziale
+     */
+    public function draws(Request $request, DrawProbability $probability, string $username, string $deckname, ?int $version = null): View
+    {
+        $deck = $this->resolveDeck($username, $deckname, $version);
+        Gate::authorize('view', $deck);
+
+        $validated = $request->validate([
+            'mano' => ['nullable', 'integer', 'min:1', 'max:10'],
+            'pesca' => ['nullable', 'integer', 'min:0', 'max:5'],
+        ]);
+        $hand = (int) ($validated['mano'] ?? DrawProbability::OPENING_HAND);
+        $perTurn = (int) ($validated['pesca'] ?? DrawProbability::DRAW_PER_TURN);
+
+        $deck->load(['cards', 'user']);
+        $main = $deck->cards
+            ->reject(fn (Card $card) => in_array($card->type, ['Leader', 'Base']))
+            ->sortBy([['cost', 'asc'], ['name', 'asc']])
+            ->values();
+        $copies = fn (Card $card): int => (int) $card->pivot->quantity;
+        $size = $main->sum($copies);
+        $opening = $probability->cardsSeen(1, $hand, $perTurn, $size);
+
+        $rows = $main->map(fn (Card $card) => [
+            'card' => $card,
+            'copies' => $copies($card),
+            'chances' => collect(DrawProbability::TURNS)->mapWithKeys(fn (int $turn) => [
+                $turn => $probability->atLeast($size, $copies($card), $probability->cardsSeen($turn, $hand, $perTurn, $size)),
+            ])->all(),
+        ]);
+
+        $copiesWhere = fn (callable $filter): int => $main->filter($filter)->sum($copies);
+        $summary = [
+            ['label' => 'Almeno una carta di costo 2 o meno', 'chance' => $probability->atLeast($size, $copiesWhere(fn (Card $c) => $c->cost !== null && $c->cost <= 2), $opening, 1)],
+            ['label' => 'Almeno due carte di costo 3 o meno', 'chance' => $probability->atLeast($size, $copiesWhere(fn (Card $c) => $c->cost !== null && $c->cost <= 3), $opening, 2)],
+            ['label' => 'Almeno due unità', 'chance' => $probability->atLeast($size, $copiesWhere(fn (Card $c) => $c->type === 'Unità'), $opening, 2)],
+        ];
+        $expectedByType = $main->groupBy('type')
+            ->map(fn ($cards) => $probability->expected($size, $cards->sum($copies), $opening))
+            ->sortKeys();
+
+        return view('decks.draws', [
+            'deck' => $deck,
+            'rows' => $rows,
+            'size' => $size,
+            'hand' => $hand,
+            'perTurn' => $perTurn,
+            'turns' => DrawProbability::TURNS,
+            'summary' => $summary,
+            'expectedByType' => $expectedByType,
+            'opening' => $opening,
+        ]);
     }
 
     /**
