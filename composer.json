@@ -12,7 +12,6 @@
         "php": "^8.2",
         "bladewindui/table": "^5.1.0",
         "bladewindui/ui": "^5.1",
-        "laravel-lang/lang": "^15.39",
         "laravel/breeze": "^2.4",
         "laravel/framework": "^12.0",
         "laravel/sanctum": "^4.0",
@@ -23,6 +22,7 @@
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",
+        "laravel-lang/lang": "^15.39",
         "laravel/pail": "^1.2.2",
         "laravel/pint": "^1.24",
         "laravel/sail": "^1.41",
