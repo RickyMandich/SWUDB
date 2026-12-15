@@ -73,7 +73,7 @@ class DeckComparer
             'sizeB' => $sizeB,
             'sharedCopies' => $sharedCopies,
             // due mazzi senza carte sono uguali: 100
-            'similarity' => $biggest === 0 ? 100.0 : $sharedCopies / $biggest * 100,
+            'similarity' => $biggest === 0 ? 100.0 : $sharedCopies / $biggest * 100.0,
             'leadersA' => $a->cards->where('type', 'Leader')->values(),
             'leadersB' => $b->cards->where('type', 'Leader')->values(),
             'baseA' => $a->cards->firstWhere('type', 'Base'),
