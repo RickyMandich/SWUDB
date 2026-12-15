@@ -88,6 +88,7 @@ Route::get('/nuove-uscite', [CardController::class, 'newReleases'])->name('cards
 Route::prefix('/mazzi')->group(function () {
     // Creazione e lista mazzi
     Route::get('/', [DeckController::class, 'index'])->name('decks.index'); // pubblica: mazzi pubblici + propri se loggato
+    Route::get('/confronto', [DeckController::class, 'compare'])->name('decks.compare'); // pubblica: due mazzi (o due versioni) affiancati, `?a=ID&b=ID`
     Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/crea', [DeckController::class, 'create'])->name('decks.create');
         Route::post('/', [DeckController::class, 'store'])->name('decks.store');

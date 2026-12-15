@@ -2,6 +2,7 @@
     <x-slot name="header">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="text-xl font-semibold leading-tight text-gray-800 dark:text-gray-200">Mazzi</h2>
+            <a href="{{ route('decks.compare') }}"><x-secondary-button type="button">Confronta mazzi</x-secondary-button></a>
             @auth
                 <a href="{{ route('decks.create') }}"><x-primary-button type="button">Nuovo mazzo</x-primary-button></a>
                 <a href="{{ route('decks.import') }}"><x-secondary-button type="button">Importa

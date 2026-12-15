@@ -9,6 +9,7 @@ use App\Models\Deck;
 use App\Models\User;
 use App\Services\CardSearch;
 use App\Services\DeckExporter;
+use App\Services\DeckComparer;
 use App\Services\DeckGapCalculator;
 use App\Services\DrawProbability;
 use App\Services\DeckValidation\DeckFormatValidatorFactory;
@@ -283,6 +284,43 @@ class DeckController extends Controller
         $stats = $this->getDeckStatisticsData($deck);
 
         return view('decks.show', compact('deck', 'validationErrors', 'isLatest') + $stats);
+    }
+
+    /**
+     * Side by side comparison of two decks or of two versions of the same deck, chosen by id (?a=12&b=15)
+     * Confronto affiancato tra due mazzi o tra due versioni dello stesso mazzo, scelti per id (?a=12&b=15)
+     */
+    public function compare(Request $request, DeckComparer $comparer): View
+    {
+        $validated = $request->validate([
+            'a' => ['nullable', 'integer', 'min:1'],
+            'b' => ['nullable', 'integer', 'min:1'],
+        ]);
+
+        // id inesistente → 404, mazzo privato altrui → 403
+        $find = function (?int $id) {
+            if ($id === null) {
+                return null;
+            }
+            $deck = Deck::findOrFail($id);
+            Gate::authorize('view', $deck);
+
+            return $deck;
+        };
+        $a = $find(isset($validated['a']) ? (int) $validated['a'] : null);
+        $b = $find(isset($validated['b']) ? (int) $validated['b'] : null);
+
+        // tutte le versioni dei mazzi che chi guarda può vedere, per i due menu a tendina
+        $options = Deck::visibleTo($request->user())->with('user')->get()
+            ->sortBy([['user.name', 'asc'], ['name', 'asc'], ['version', 'asc']])
+            ->values();
+
+        return view('decks.compare', [
+            'a' => $a,
+            'b' => $b,
+            'options' => $options,
+            'comparison' => $a && $b ? $comparer->compare($a, $b) : null,
+        ]);
     }
 
     /**
