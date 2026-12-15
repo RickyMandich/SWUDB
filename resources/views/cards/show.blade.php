@@ -162,6 +162,34 @@
                     </x-bladewind.card>
                 @endisset
 
+                <x-bladewind.card title="Usata nei mazzi ({{ $decksCount }})" has_shadow="false" radius="medium"
+                    class="bg-white dark:bg-gray-800 m-4">
+                    @if ($decks->isEmpty())
+                        <p class="text-gray-500 dark:text-gray-400">Nessun mazzo usa questa carta.</p>
+                    @else
+                        <ul class="divide-y divide-gray-200 dark:divide-gray-700">
+                            @foreach ($decks as $deck)
+                                <li class="flex flex-wrap items-center justify-between gap-2 py-2 text-sm text-gray-800 dark:text-gray-200">
+                                    <div class="min-w-0">
+                                        <a class="break-words font-medium hover:underline"
+                                            href="{{ route('decks.show', [$deck->user->name, $deck->name]) }}">{{ $deck->name }}</a>
+                                        <span class="text-gray-500 dark:text-gray-400">
+                                            · {{ $deck->user->name }} · {{ $deck->format->label() }}
+                                            @if ($deck->leaders->isNotEmpty())
+                                                · {{ $deck->leaders->pluck('name')->join(' + ') }}
+                                            @endif
+                                        </span>
+                                    </div>
+                                    <span class="font-semibold">×{{ $deck->copies }}</span>
+                                </li>
+                            @endforeach
+                        </ul>
+                        @if ($decksCount > $decksLimit)
+                            <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">…e altri {{ $decksCount - $decksLimit }}</p>
+                        @endif
+                    @endif
+                </x-bladewind.card>
+
                 @if ($card->variants->isNotEmpty())
                     <x-bladewind.card title="Altre versioni" has_shadow="false" radius="medium"
                         class="bg-white dark:bg-gray-800 m-4">
