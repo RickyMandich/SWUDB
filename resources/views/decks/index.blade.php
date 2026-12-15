@@ -12,6 +12,8 @@
 
     <div class="py-8">
         <div class="mx-auto max-w-7xl space-y-6 px-4 sm:px-6 lg:px-8">
+            <x-flash-message />
+
             <x-bladewind.card class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
                 {{-- Elenco a schede invece di una tabella: su schermi stretti va a capo senza uscire dalla pagina --}}
                 <ul class="divide-y divide-gray-200 dark:divide-gray-700">

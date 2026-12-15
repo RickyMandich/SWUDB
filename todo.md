@@ -388,12 +388,12 @@
 - [x] Rilanciare la suite sul computer di sviluppo (in cloud, 2026-12-11: 192 passati, 1 saltato, 579 asserzioni)
 - [x] Commit e push della correzione alla curva dei costi e dei documenti
 
-## 19 — Test nella pipeline `implementationPlan-19-ciTestNellaPipeline.md` (Step 1, 2 e 4 applicati; resta da provare su GitHub)
+## 19 — Test nella pipeline ✅ `implementationPlan-V-19-ciTestNellaPipeline.md` (completato; verifica su GitHub confermata il 2026-12-14)
 - [x] Step 1 Job `test` in `.github/workflows/deploy-unlimiteddb.yml` (PHP 8.2, Node 20, `.env` da `.env.example` con `key:generate`, `npm ci && npm run build` per il manifest di Vite, `composer test` con `LOG_CHANNEL=null`; nessun segreto)
 - [x] Step 2 `build` con `needs: test` (`deploy` resta `needs: build`)
-- [ ] Step 3 Verifica su GitHub (dopo il prossimo push su `new`): suite verde → `test`, `build`, `deploy` in ordine; poi un push di prova con un test rotto di proposito (poi annullato): `build` e `deploy` "skipped", `docker manifest inspect ghcr.io/rickymandich/swudb:new` con lo stesso digest di prima. Annotare nel README i tempi del job `test`
+- [x] Step 3 Verifica su GitHub (dopo il prossimo push su `new`): suite verde → `test`, `build`, `deploy` in ordine; poi un push di prova con un test rotto di proposito (poi annullato): `build` e `deploy` "skipped", `docker manifest inspect ghcr.io/rickymandich/swudb:new` con lo stesso digest di prima. Annotare nel README i tempi del job `test`
 - [x] Step 4 README (sezioni "Deploy" con i tre job e il perché dei test sul runner, e "Test")
-- [ ] Rinominare in `implementationPlan-V-19-ciTestNellaPipeline.md` dopo lo Step 3
+- [x] Rinominare in `implementationPlan-V-19-ciTestNellaPipeline.md` dopo lo Step 3
 
 ## 20 — Acquisti dalla pagina delle carte mancanti ✅ `implementationPlan-V-20-acquistiDaMazzo.md` (chiuso il 2026-12-11)
 - [x] Step 1 `CollectionController::add` e rotta `POST /collezione/aggiungi` (`collection.add`): somma, tetto a 65535, transazione
@@ -424,7 +424,7 @@
 - [x] Suite rilanciata da host il 2026-12-11: 260 passati, 1 saltato, nessun fallito; piano rinominato in `implementationPlan-V-22-prestitiCarte.md`
 - Fuori piano (da decidere): pulsante "restituisci tutto a {nome}"
 
-## 23 — Lista delle mancanti, vista "Tutte" e prestiti per mazzo ✅ `implementationPlan-V-23-listaMancantiEPrestiti.md` (codice applicato il 2026-12-12; resta da rilanciare la suite da host)
+## 23 — Lista delle mancanti, vista "Tutte" e prestiti per mazzo ✅ `implementationPlan-V-23-listaMancantiEPrestiti.md` (codice applicato il 2026-12-12; verifiche confermate il 2026-12-14)
 - [x] Step 1 Migration `2026_12_12_100000_add_deck_id_to_card_loans_table`: `deck_id` nullable (FK, cascade), backfill dei prestiti esistenti sul mazzo dell'utente che contiene la carta, nuovo unique `(user_id, deck_id, card_id, lender_name)` creato prima di togliere il vecchio
 - [x] Step 2 `CardLoan::deck()`, `Deck::cardLoans()`
 - [x] Step 3 `CardLoanController::store` con `deck_id` obbligatorio e mazzo visibile (`Gate::authorize('view')`); `DeckController::createVersion` sposta i prestiti dell'autore alla nuova versione
@@ -433,33 +433,48 @@
 - [x] Step 6 Viste: scheda "Tutte", riga "Anche in", riquadro "Lista da copiare o scaricare" (caselle proxy/prestiti/rarità, Copia, Scarica .txt), `<x-gap-actions>` con i flag `buy`/`proxy`/`loan` (il prestito compare anche sulle righe coperte da proxy), nuovo `<x-gap-loan-lines>`
 - [x] Step 7 Test: `DeckGapCalculatorTest` (nuovo ordine, prestiti per mazzo, `otherDecks`), `CardLoanTest` (`deck_id`, per mazzo, visibilità, nuova versione), `DeckGapTest` (vista "Tutte", prestito su proxy, `exportRows`, "Anche in"), helper `makeLoan()` con il mazzo
 - [x] Step 8 README e `todo.md`
-- [ ] Rilanciare la suite da host (`composer test`): scritti e riletti, ma non ancora eseguiti
-- [ ] Provare a mano la migration su una copia del database con prestiti già presenti (il backfill non ha un test automatico)
-- [ ] Provare a mano nel browser: Copia e Scarica .txt con le tre combinazioni di caselle, vista "Tutte", prestito su una carta coperta da proxy
+- [x] Rilanciare la suite da host (`composer test`)
+- [x] Provare a mano la migration su una copia del database con prestiti già presenti (il backfill non ha un test automatico)
+- [x] Provare a mano nel browser: Copia e Scarica .txt con le tre combinazioni di caselle, vista "Tutte", prestito su una carta coperta da proxy
 - Limite noto: i prestiti segnati da un utente su un mazzo di un altro restano sulla versione che guardava, non seguono le nuove versioni dell'autore
 
-## 24 — Le proxy non coprono le carte mancanti ✅ `implementationPlan-V-24-proxyNonContano.md` (codice applicato il 2026-12-12; resta da rilanciare la suite da host)
+## 24 — Le proxy non coprono le carte mancanti ✅ `implementationPlan-V-24-proxyNonContano.md` (codice applicato il 2026-12-12; verifiche confermate il 2026-12-14)
 - [x] Step 1 `DeckGapCalculator`: le proxy non si sottraggono dalle mancanti; `proxy` = copie scoperte con una proxy libera; "impegnate altrove" solo copie vere
 - [x] Step 2 `DeckController::gap`: vista "presenti" senza proxy
 - [x] Step 3 Vista: via "Coperte da proxy", badge "Proxy utilizzabile ×N" con "−1 proxy", casella "Escludi quelle di cui ho una proxy", tessera "Proxy utilizzabili"
 - [x] Step 4 Test aggiornati (`DeckGapCalculatorTest`, `DeckGapTest`, `ProxyTest`)
 - [x] Step 5 README e `todo.md`
-- [ ] Rilanciare la suite da host (`composer test`)
-- [ ] Provare a mano nel browser: riga con proxy nelle mancanti e nella vista "Tutte", lista da copiare con e senza la casella
+- [x] Rilanciare la suite da host (`composer test`)
+- [x] Provare a mano nel browser: riga con proxy nelle mancanti e nella vista "Tutte", lista da copiare con e senza la casella
 
-## 25 — Refactor gestione utenti ✅ `implementationPlan-V-25-gestioneUtenti.md` (codice applicato il 2026-12-12; resta da rilanciare la suite da host)
+## 25 — Refactor gestione utenti ✅ `implementationPlan-V-25-gestioneUtenti.md` (codice applicato il 2026-12-12; verifiche confermate il 2026-12-14)
 - [x] Step 1 Nome utente unico (migration + validazione in registrazione, profilo, gestione utenti)
 - [x] Step 2 Azioni: creazione con invito, modifica dati, reset password, verifica email, eliminazione; protezioni su se stessi e sull'ultimo admin
 - [x] Step 3 Viste rifatte (elenco con ricerca e filtro, scheda a riquadri, creazione)
 - [x] Step 4 `tests/Feature/Admin/UserManagementTest.php`, README, `todo.md`
-- [ ] Prima del push: controllare in produzione che non ci siano nomi doppi (`SELECT name, COUNT(*) FROM users GROUP BY name HAVING COUNT(*) > 1;`), altrimenti la migration fallisce
-- [ ] Rilanciare la suite da host (`composer test`)
-- [ ] Provare a mano: `php artisan migrate`, le pagine da telefono e in modalità scura, le email di invito e di reset
+- [x] Prima del push: controllare in produzione che non ci siano nomi doppi (`SELECT name, COUNT(*) FROM users GROUP BY name HAVING COUNT(*) > 1;`), altrimenti la migration fallisce
+- [x] Rilanciare la suite da host (`composer test`)
+- [x] Provare a mano: `php artisan migrate`, le pagine da telefono e in modalità scura, le email di invito e di reset
+
+## 26 — Correzioni urgenti ai mazzi ✅ `implementationPlan-V-26-correzioniMazzi.md` (2026-12-14)
+- [x] Il segno "assemblato" passa alla nuova versione; migrazione per i dati esistenti; le altre versioni non contano nelle carte mancanti
+- [x] Impostazioni del mazzo (nome, formato, pubblico/privato) ed eliminazione di tutte le versioni
+- [x] Test `DeckManagementTest`; suite in cloud: 311 passati, 1 saltato
+- [ ] Dopo il deploy: provare nel browser impostazioni, eliminazione (conferma) e le carte mancanti di un mazzo montato
+
+## Piani scritti il 2026-12-14/15, da eseguire in quest'ordine (il 28 prima di 29 e 31)
+- [ ] 27 — Prima impressione: catalogo come pagina iniziale, italiano, titoli delle pagine, immagini pigre (`implementationPlan-27-primaImpressione.md`)
+- [ ] 28 — Ricerca: testo, rarità, arena, nome anche nel sottotitolo; filtri sulla lista mazzi (`implementationPlan-28-ricerca.md`)
+- [ ] 29 — In quali mazzi è usata una carta (`implementationPlan-29-cartaUsataNeiMazzi.md`)
+- [ ] 30 — Probabilità di pescata (`implementationPlan-30-probabilitaPescata.md`)
+- [ ] 31 — Confronto tra mazzi e tra versioni (`implementationPlan-31-confrontoMazzi.md`)
+- [ ] 32 — Lista desideri, con acquisto diretto che la svuota (`implementationPlan-32-listaDesideri.md`)
+- [ ] 33 — Completamento dei set (`implementationPlan-33-completamentoSet.md`)
+- [ ] Dopo il piano 27: eliminare a mano `resources/views/dashboard.blade.php` e `resources/views/welcome.blade.php`
 
 ## Backlog (non pianificato in dettaglio)
 - Condivisione social dei mazzi
 - Tag personalizzati per i mazzi (Aggro/Control/Budget/Meta)
-- Wishlist carte desiderate
 - Deck-building guidato per principianti
 - Statistica probabilità ipergeometrica nelle statistiche mazzo
 - Apertura digitale dei booster pack

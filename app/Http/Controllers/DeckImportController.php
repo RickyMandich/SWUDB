@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\DeckFormat;
+use App\Models\Deck;
 use App\Services\DeckImporter;
 use App\Services\DeckValidation\DeckFormatValidatorFactory;
 use Illuminate\Http\RedirectResponse;
@@ -24,12 +25,7 @@ class DeckImportController extends Controller
     public function store(Request $request, DeckImporter $importer): RedirectResponse
     {
         $validated = $request->validate([
-            'name' => [
-                'required',
-                'string',
-                'max:255',
-                Rule::unique('decks')->where(fn ($q) => $q->where('user_id', $request->user()->id)),
-            ],
+            'name' => Deck::nameRules($request->user()->id),
             'format' => ['required', Rule::enum(DeckFormat::class)],
             'is_public' => ['boolean'],
             'file' => ['required_without:url', 'nullable', 'file', 'extensions:txt,json', 'max:2048'], // KB

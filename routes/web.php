@@ -105,6 +105,8 @@ Route::prefix('/mazzi')->group(function () {
 // Modifica mazzo e azioni di deck-building (solo proprietario)
 Route::middleware(['auth', 'verified'])->prefix('mazzo/modifica/{username}/{deckname}')->group(function () {
     Route::get('/', [DeckController::class, 'edit'])->name('decks.edit');
+    Route::patch('/', [DeckController::class, 'update'])->name('decks.update'); // nome, formato, visibilità
+    Route::delete('/', [DeckController::class, 'destroy'])->name('decks.destroy'); // tutte le versioni
     Route::put('/carte', [DeckController::class, 'syncCards'])->name('decks.sync-cards'); // Flusso principale batch: aggiunge, aggiorna e rimuove in un'unica operazione
     Route::post('/carte', [DeckController::class, 'addCard'])->name('decks.add-card'); // Singola aggiunta (fallback)
     Route::delete('/carte/{card}', [DeckController::class, 'removeCard'])->name('decks.remove-card'); // Singola rimozione (fallback)

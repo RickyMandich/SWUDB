@@ -53,7 +53,10 @@ class DeckGapCalculator
         $takenByOthers = [];
         $otherDecks = [];
         $others = Deck::with('cards')->where('user_id', $user->id)->where('assembled', true)
-            ->where('id', '!=', $deck->id)->orderBy('id')->get();
+            ->where('id', '!=', $deck->id)
+            // le altre versioni dello stesso mazzo sono lo stesso mazzo fisico, non "un altro mazzo"
+            ->when($deck->user_id === $user->id, fn ($q) => $q->where('name', '!=', $deck->name))
+            ->orderBy('id')->get();
 
         foreach ($others as $other) {
             foreach ($this->requiredCopies($other) as $cardId => $needed) {

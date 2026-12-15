@@ -68,12 +68,7 @@ class DeckController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'name' => [
-                'required',
-                'string',
-                'max:255',
-                Rule::unique('decks')->where(fn ($q) => $q->where('user_id', $request->user()->id)),
-            ],
+            'name' => Deck::nameRules($request->user()->id),
             'format' => ['required', Rule::enum(DeckFormat::class)],
             'is_public' => ['boolean'],
         ]);
@@ -90,6 +85,44 @@ class DeckController extends Controller
             'username' => $request->user()->name,
             'deckname' => $deck->name,
         ]);
+    }
+
+    /**
+     * Changes name, visibility (all versions) and format (latest version only) of a deck
+     * Cambia nome e visibilità (tutte le versioni) e formato (solo l'ultima) di un mazzo
+     */
+    public function update(Request $request, string $username, string $deckname): RedirectResponse
+    {
+        $deck = $this->resolveDeck($username, $deckname);
+        Gate::authorize('update', $deck);
+
+        $validated = $request->validateWithBag('settings', [
+            'name' => Deck::nameRules($deck->user_id, $deck->name),
+            'format' => ['required', Rule::enum(DeckFormat::class)],
+            'is_public' => ['required', 'boolean'],
+        ]);
+
+        DB::transaction(function () use ($deck, $validated, $request) {
+            $deck->update(['format' => $validated['format']]);
+            $deck->versionChain()->update(['name' => $validated['name'], 'is_public' => $request->boolean('is_public')]);
+        });
+
+        return redirect()->route('decks.edit', [$username, $validated['name']])
+            ->with('status', 'Impostazioni del mazzo salvate.');
+    }
+
+    /**
+     * Deletes a deck with all its versions (cards and loans recorded on them go with it)
+     * Elimina un mazzo con tutte le sue versioni (cadono anche carte e prestiti segnati su di esse)
+     */
+    public function destroy(string $username, string $deckname): RedirectResponse
+    {
+        $deck = $this->resolveDeck($username, $deckname);
+        Gate::authorize('delete', $deck);
+
+        $deck->versionChain()->delete();
+
+        return redirect()->route('decks.index')->with('status', "Mazzo \"{$deck->name}\" eliminato.");
     }
 
     /**
@@ -355,10 +388,12 @@ class DeckController extends Controller
         Gate::authorize('update', $deck);
 
         $newDeck = DB::transaction(function () use ($deck) {
-            $newVersion = $deck->replicate(['assembled']);
+            // "assemblato" passa alla nuova versione: il mazzo fisico è uno solo
+            $newVersion = $deck->replicate();
             $newVersion->version = $deck->version + 1;
             $newVersion->previous_version_id = $deck->id;
             $newVersion->save();
+            $deck->update(['assembled' => false]);
 
             // Snapshot delle sole ~25-30 righe di deck_cards
             foreach ($deck->cards as $card) {

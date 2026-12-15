@@ -183,6 +183,53 @@
                 </a>
             </div>
 
+            {{-- Impostazioni ed eliminazione del mazzo --}}
+            <x-bladewind.card class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
+                <h3 class="mb-3 font-semibold text-gray-800 dark:text-gray-100">Impostazioni del mazzo</h3>
+                <form method="POST" action="{{ route('decks.update', [$deck->user->name, $deck->name]) }}"
+                    class="space-y-4">
+                    @csrf @method('PATCH')
+
+                    <div>
+                        <x-input-label for="deck-name" value="Nome" />
+                        <x-text-input id="deck-name" name="name" type="text" class="mt-1 block w-full"
+                            :value="old('name', $deck->name)" required maxlength="255" />
+                        <x-input-error :messages="$errors->settings->get('name')" class="mt-2" />
+                    </div>
+
+                    <div>
+                        <x-input-label for="deck-format" value="Formato" />
+                        <x-select-input id="deck-format" name="format" class="mt-1 block w-full">
+                            @foreach (\App\Enums\DeckFormat::cases() as $case)
+                                <option value="{{ $case->value }}" @selected(old('format', $deck->format->value) === $case->value)>
+                                    {{ $case->value }}</option>
+                            @endforeach
+                        </x-select-input>
+                        <x-input-error :messages="$errors->settings->get('format')" class="mt-2" />
+                    </div>
+
+                    <label class="inline-flex items-center gap-2 text-sm text-gray-800 dark:text-gray-200">
+                        <input type="hidden" name="is_public" value="0">
+                        <input type="checkbox" name="is_public" value="1" @checked(old('is_public', $deck->is_public))
+                            class="rounded border-gray-300 text-indigo-600 shadow-sm focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-900">
+                        Mazzo pubblico
+                    </label>
+
+                    <p class="text-xs text-gray-500 dark:text-gray-400">Nome e visibilità valgono per tutte le versioni.
+                        Cambiando nome cambia anche l'indirizzo del mazzo.</p>
+
+                    <div class="flex justify-end"><x-primary-button>Salva impostazioni</x-primary-button></div>
+                </form>
+
+                <form method="POST" action="{{ route('decks.destroy', [$deck->user->name, $deck->name]) }}"
+                    class="mt-4 border-t border-gray-200 pt-4 dark:border-gray-700"
+                    onsubmit="return confirm('Eliminare il mazzo con tutte le sue versioni? Verranno eliminati anche i prestiti segnati su questo mazzo. Non si può annullare.')"
+                    @submit="submitting = !$event.defaultPrevented">
+                    @csrf @method('DELETE')
+                    <x-danger-button>Elimina mazzo</x-danger-button>
+                </form>
+            </x-bladewind.card>
+
             {{-- Statistiche incorporate a fondo pagina --}}
             @include('decks.partials.statistics')
 

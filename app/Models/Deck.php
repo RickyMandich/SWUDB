@@ -3,7 +3,9 @@
 namespace App\Models;
 
 use App\Enums\DeckFormat;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Validation\Rule;
 
 class Deck extends Model
 {
@@ -22,6 +24,29 @@ class Deck extends Model
         'is_public' => 'boolean',
         'assembled' => 'boolean',
     ];
+
+    /**
+     * Validation rules for a deck name: unique among the owner's decks and safe inside a URL
+     * Regole per il nome di un mazzo: unico tra i mazzi del proprietario e utilizzabile in un indirizzo
+     *
+     * @param  string|null  $current  present name of the deck being renamed (its versions are not duplicates)
+     */
+    public static function nameRules(int $userId, ?string $current = null): array
+    {
+        $unique = Rule::unique('decks')->where(fn ($q) => $q->where('user_id', $userId)
+            ->when($current !== null, fn ($q) => $q->where('name', '!=', $current)));
+
+        return ['required', 'string', 'max:255', 'not_regex:~[/\\\\?#]~', $unique];
+    }
+
+    /**
+     * All the versions of this deck (same owner and same name), itself included
+     * Tutte le versioni di questo mazzo (stesso proprietario e stesso nome), lui compreso
+     */
+    public function versionChain(): Builder
+    {
+        return static::query()->where('user_id', $this->user_id)->where('name', $this->name);
+    }
 
     public function user()
     {
