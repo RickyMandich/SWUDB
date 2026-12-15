@@ -5,7 +5,7 @@
             <div class="flex">
                 <!-- Logo -->
                 <div class="shrink-0 flex items-center">
-                    <a href="{{ route('dashboard') }}">
+                    <a href="{{ route('cards.index') }}">
                         <x-application-logo
                             class="inline-block h-16 w-auto fill-current text-gray-800 dark:text-gray-200" />
                         <h1 class="inline-block text-xl font-bold">{{ config('app.name') }}</h1>
@@ -14,11 +14,6 @@
 
                 <!-- Navigation Links -->
                 <div class="hidden space-x-4 md:-my-px md:ms-4 md:flex lg:space-x-8 lg:ms-10">
-                    @auth
-                        <x-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
-                            {{ __('Dashboard') }}
-                        </x-nav-link>
-                    @endauth
                     <x-nav-link :href="route('cards.index')" :active="request()->routeIs('cards.index')">
                         {{ __('Carte') }}
                     </x-nav-link>
@@ -140,11 +135,6 @@
             @auth
                 <x-responsive-nav-link :href="route('collection.index')" :active="request()->routeIs('collection.*')">
                     {{ __('Collezione') }}
-                </x-responsive-nav-link>
-            @endauth
-            @auth
-                <x-responsive-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
-                    {{ __('Dashboard') }}
                 </x-responsive-nav-link>
             @endauth
             @can('users.manage')

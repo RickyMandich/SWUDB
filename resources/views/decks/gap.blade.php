@@ -71,7 +71,7 @@
     // nome del file scaricato dalla lista
     $exportName = (\Illuminate\Support\Str::slug($deck->name) ?: 'mazzo') . "-v{$deck->version}-mancanti";
 @endphp
-<x-app-layout>
+<x-app-layout :title="'Carte per ' . $deck->name">
     <x-slot name="header">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="text-xl font-semibold leading-tight text-gray-800 dark:text-gray-200">

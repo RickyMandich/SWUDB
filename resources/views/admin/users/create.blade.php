@@ -1,4 +1,4 @@
-<x-app-layout>
+<x-app-layout title="Nuovo utente">
     <x-slot name="header">
         <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">Nuovo utente</h2>
     </x-slot>

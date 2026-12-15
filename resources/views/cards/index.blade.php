@@ -1,4 +1,4 @@
-<x-app-layout>
+<x-app-layout title="Carte" description="Catalogo di tutte le carte di Star Wars: Unlimited, con filtri per nome, aspetto, costo, tipo ed espansione.">
     <x-slot name="header">
         <h2 class="text-xl font-semibold leading-tight text-gray-800 dark:text-gray-200">
             Carte

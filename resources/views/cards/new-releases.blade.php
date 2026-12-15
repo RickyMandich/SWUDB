@@ -1,4 +1,4 @@
-<x-app-layout>
+<x-app-layout title="Ultime uscite" description="Le carte aggiunte più di recente al catalogo di Star Wars: Unlimited.">
     <x-slot name="header">
         <h2 class="text-xl font-semibold leading-tight text-gray-800 dark:text-gray-200">
             Ultime carte uscite

@@ -1,4 +1,4 @@
-<x-app-layout>
+<x-app-layout title="Mazzi" description="Mazzi di Star Wars: Unlimited condivisi dagli utenti: leader, base, formato e carte.">
     <x-slot name="header">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="text-xl font-semibold leading-tight text-gray-800 dark:text-gray-200">Mazzi</h2>
@@ -28,7 +28,7 @@
                                     {{ $deck->is_public ? 'pubblico' : 'privato' }}
                                 </x-badge>
                                 <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                                    {{ $deck->format->value }} · {{ $deck->user->name }} · v{{ $deck->version }}
+                                    {{ $deck->format->label() }} · {{ $deck->user->name }} · v{{ $deck->version }}
                                 </p>
                             </div>
 

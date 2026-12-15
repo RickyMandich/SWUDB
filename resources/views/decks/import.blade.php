@@ -1,4 +1,4 @@
-<x-app-layout>
+<x-app-layout title="Importa mazzo">
     <x-slot name="header">
         <h2 class="text-xl font-semibold leading-tight text-gray-800 dark:text-gray-200">Importa mazzo</h2>
     </x-slot>
@@ -35,7 +35,7 @@
                         <select id="format" name="format"
                             class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300">
                             @foreach (\App\Enums\DeckFormat::cases() as $case)
-                                <option value="{{ $case->value }}" @selected(old('format') === $case->value)>{{ $case->value }}
+                                <option value="{{ $case->value }}" @selected(old('format') === $case->value)>{{ $case->label() }}
                                 </option>
                             @endforeach
                         </select>

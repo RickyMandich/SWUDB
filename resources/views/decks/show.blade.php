@@ -14,7 +14,8 @@
         ->sortBy(fn($cards, $key) => $groupOrder[$key] ?? 99)
         ->map(fn($g) => $g->sortBy([['cost', 'asc'], ['name', 'asc']]));
 @endphp
-<x-app-layout>
+<x-app-layout :title="$deck->name . ' · v' . $deck->version"
+    :description="'Mazzo ' . $deck->format->label() . ' di ' . $deck->user->name . ': leader, base, carte e statistiche.'">
     <x-slot name="header">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="text-xl font-semibold leading-tight text-gray-800 dark:text-gray-200">
@@ -102,7 +103,7 @@
                     @endif
                 </div>
                 <p class="mt-4 text-sm text-gray-500 dark:text-gray-400">
-                    {{ $deck->format->value }} · {{ $body->sum('pivot.quantity') }} carte
+                    {{ $deck->format->label() }} · {{ $body->sum('pivot.quantity') }} carte
                 </p>
             </x-bladewind.card>
 

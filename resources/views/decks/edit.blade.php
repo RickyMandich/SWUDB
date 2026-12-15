@@ -20,7 +20,7 @@
         'searchUrl' => route('decks.search-cards', [$deck->user->name, $deck->name]),
     ];
 @endphp
-<x-app-layout>
+<x-app-layout :title="'Modifica ' . $deck->name">
     <x-slot name="header">
         <h2 class="text-xl font-semibold leading-tight text-gray-800 dark:text-gray-200">
             Modifica {{ $deck->name }} <span
@@ -202,7 +202,7 @@
                         <x-select-input id="deck-format" name="format" class="mt-1 block w-full">
                             @foreach (\App\Enums\DeckFormat::cases() as $case)
                                 <option value="{{ $case->value }}" @selected(old('format', $deck->format->value) === $case->value)>
-                                    {{ $case->value }}</option>
+                                    {{ $case->label() }}</option>
                             @endforeach
                         </x-select-input>
                         <x-input-error :messages="$errors->settings->get('format')" class="mt-2" />

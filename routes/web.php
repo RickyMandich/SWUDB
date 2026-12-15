@@ -16,13 +16,9 @@ use App\Mail\NewCardsEmail;
 use App\Models\SystemError;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return redirect()->route('dashboard');
-});
-
-Route::get('/dashboard', function () {
-    return view('dashboard');
-})->middleware(['auth', 'verified'])->name('dashboard');
+// Il catalogo è la pagina iniziale; /dashboard resta solo per i vecchi segnalibri.
+Route::redirect('/', '/carte');
+Route::redirect('/dashboard', '/carte');
 
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');

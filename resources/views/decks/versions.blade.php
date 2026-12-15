@@ -1,4 +1,4 @@
-<x-app-layout>
+<x-app-layout :title="'Versioni di ' . $deck->name">
     <x-slot name="header">
         <h2 class="text-xl font-semibold leading-tight text-gray-800 dark:text-gray-200">Versioni di {{ $deck->name }}
         </h2>

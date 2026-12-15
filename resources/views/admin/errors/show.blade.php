@@ -1,4 +1,4 @@
-<x-app-layout>
+<x-app-layout title="Dettaglio errore">
     <x-slot name="header">
         <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">Errore #{{ $systemError->id }}</h2>
     </x-slot>

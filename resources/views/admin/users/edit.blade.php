@@ -4,7 +4,7 @@
     $hint = 'text-sm text-gray-500 dark:text-gray-400';
     $checkbox = 'mt-0.5 rounded-sm border-gray-300 dark:border-gray-700 dark:bg-gray-900 text-indigo-600 shadow-xs focus:ring-indigo-500';
 @endphp
-<x-app-layout>
+<x-app-layout title="Modifica utente">
     <x-slot name="header">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">{{ $user->name }}</h2>
