@@ -3,12 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Models\Card;
+use App\Models\Deck;
 use App\Models\WishlistCard;
 use App\Services\CardSearch;
+use App\Services\DeckGapCalculator;
+use App\Services\WishlistFiller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -86,5 +90,31 @@ class WishlistController extends Controller
         });
 
         return response()->json(['status' => 'ok', 'card_id' => $validated['card_id'], 'quantity' => $total]);
+    }
+
+    /**
+     * Adds to the wishlist what the user lacks for a deck; the list is computed here from the three choices, not taken from the browser
+     * Aggiunge ai desideri quello che all'utente manca per un mazzo; l'elenco si calcola qui dalle tre scelte, non arriva dal browser
+     */
+    public function fromDeck(Request $request, DeckGapCalculator $calculator, WishlistFiller $filler): JsonResponse
+    {
+        $validated = $request->validate([
+            'deck_id' => ['required', 'integer', 'exists:decks,id'],
+            'include_proxy' => ['required', 'boolean'],
+            'include_reserved' => ['required', 'boolean'],
+            'include_loaned' => ['required', 'boolean'],
+        ]);
+
+        $deck = Deck::findOrFail($validated['deck_id']);
+        Gate::authorize('view', $deck);
+
+        $quantities = WishlistFiller::fromGap(
+            $calculator->forDeck($deck, $request->user()), // collezione di chi guarda, come nella pagina
+            $request->boolean('include_proxy'),
+            $request->boolean('include_reserved'),
+            $request->boolean('include_loaned'),
+        );
+
+        return response()->json(['status' => 'ok', 'changed' => $filler->raise($request->user(), $quantities)]);
     }
 }

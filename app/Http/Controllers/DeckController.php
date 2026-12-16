@@ -706,6 +706,7 @@ class DeckController extends Controller
         $maxNumbers = DB::table('cards')->whereNull('original_card_id')->whereIn('expansion', $exportCards->pluck('expansion')->unique()->values())
             ->selectRaw('expansion, MAX(number) as max_number')->groupBy('expansion')->pluck('max_number', 'expansion');
         $exportRows = $exportCards->map(fn (Card $card) => [
+            'id' => $card->id,
             'expansion' => $card->expansion,
             'order' => (int) $card->number,
             'number' => str_pad((string) $card->number, strlen((string) ($maxNumbers[$card->expansion] ?? $card->number)), '0', STR_PAD_LEFT),
@@ -713,12 +714,16 @@ class DeckController extends Controller
             'title' => $card->title,
             'rarity' => $card->rarity,
             'missing' => ($gap['missing'][$card->id] ?? 0) + ($gap['reservedElsewhere'][$card->id] ?? 0),
+            'reserved' => $gap['reservedElsewhere'][$card->id] ?? 0, // già compresa in `missing`
             'proxy' => $gap['proxy'][$card->id] ?? 0,
             'loaned' => $gap['loaned'][$card->id] ?? 0,
         ])->sort(fn ($a, $b) => [$a['expansion'], $a['order']] <=> [$b['expansion'], $b['order']])->values()->all();
         $rarities = collect(['Comune', 'Non Comune', 'Rara', 'Leggendaria', 'Speciale'])
             ->filter(fn ($rarity) => collect($exportRows)->contains('rarity', $rarity))->values()->all();
 
-        return view('decks.gap', compact('deck', 'mode', 'quantities', 'cards', 'summary', 'variants', 'loanLines', 'lenderNames', 'breakdown', 'otherDecks', 'exportRows', 'rarities'));
+        // copie già desiderate, mostrate nel riquadro "Aggiungi ai desideri"
+        $wishes = $user->wishlistCards()->whereIn('card_id', $exportIds)->pluck('quantity', 'card_id');
+
+        return view('decks.gap', compact('wishes', 'deck', 'mode', 'quantities', 'cards', 'summary', 'variants', 'loanLines', 'lenderNames', 'breakdown', 'otherDecks', 'exportRows', 'rarities'));
     }
 }

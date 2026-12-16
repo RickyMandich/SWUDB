@@ -130,6 +130,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/collezione/set', [CollectionController::class, 'sets'])->name('collection.sets');
     Route::get('/desideri', [WishlistController::class, 'index'])->name('wishlist.index');
     Route::patch('/desideri', [WishlistController::class, 'adjust'])->name('wishlist.adjust');
+    Route::post('/desideri/mazzo', [WishlistController::class, 'fromDeck'])->name('wishlist.from-deck');
     Route::post('/prestiti', [CardLoanController::class, 'store'])->name('loans.store');
     Route::delete('/prestiti/{loan}', [CardLoanController::class, 'destroy'])->name('loans.destroy');
     Route::get('/mazzo/{username}/{deckname}/delta/{version?}', [DeckController::class, 'gap'])
