@@ -1,13 +1,13 @@
-name: Test (branch new/*)
+name: Test (branch new-*)
 
 # Esegue solo la suite Pest, senza build dell'immagine né deploy.
 # Nella repo i branch `spring`, `laravel` e `php` sono progetti diversi senza storia in comune con il sito:
-# la suite gira solo sui branch di questo progetto, cioè `new/{obiettivo}` (convenzione del progetto).
+# la suite gira solo sui branch di questo progetto, cioè `new-{obiettivo}` (convenzione del progetto: `new/...` non si può usare perché esiste già il branch `new`).
 # `new` ha già il job `test` dentro `deploy-unlimiteddb.yml` (prima di build e deploy), quindi qui non si ripete.
 on:
   push:
     branches:
-      - 'new/**'
+      - 'new-*'
 
 # un solo giro di test per branch: un push nuovo annulla quello ancora in corso
 concurrency:
