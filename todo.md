@@ -4,7 +4,7 @@
 > Una sezione per piano, stesso numero e stessi numeri di step. Quando un piano è finito: spuntare qui e rinominare il file in `implementationPlan-V-NN-...md`.
 
 ## Documentazione e infrastruttura trasversale
-- [x] GitHub Action `.github/workflows/test.yml` (2026-12-15): esegue solo la suite Pest a ogni push sui branch diversi da `main` e `new` (`new` ha già il job `test` nel workflow di deploy); `concurrency` per branch con annullamento del giro precedente; README (sezione "Test") aggiornato. Da verificare: primo push sul branch `sviluppo` e controllo che il workflow parta
+- [x] GitHub Action `.github/workflows/test.yml` (2026-12-15): esegue solo la suite Pest a ogni push sui branch `new/**` (convenzione del progetto; `spring`, `laravel` e `php` sono altri progetti; `new` ha già il job `test` nel workflow di deploy); `concurrency` per branch con annullamento del giro precedente; README (sezione "Test") aggiornato. Da verificare: il primo push su `new/sviluppo` fa partire il workflow
 - [x] Fix `403 invalid signature` sul link di verifica email in produzione: `trustProxies(at: '*')` in `bootstrap/app.php` (Traefik → nginx → php-fpm), README aggiornato (2026-12-11). Da verificare sulla VM dopo il prossimo deploy: nuova mail di verifica con link `https://` e click ok
 - [x] README.md sostituito con la documentazione reale del progetto
 - [x] README riallineato al codice e ai piani numerati (stato reale, icone, mail, vista dettaglio errore)
