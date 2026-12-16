@@ -149,7 +149,7 @@
         };
 
         document.addEventListener('click', (event) => {
-            // "Comprata +1" e menu varianti (componente <x-gap-actions>): aggiunge alla collezione, il server toglie la riga dei desideri
+            // "Comprata +1" e menu varianti (componente gap-actions): aggiunge alla collezione, il server toglie la riga dei desideri
             const buy = event.target.closest('[data-gap-add]');
             if (buy) {
                 wishRun(buy, "{{ route('collection.add') }}", 'POST', { card_id: buy.dataset.card, quantity: 1 });

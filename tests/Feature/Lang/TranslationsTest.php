@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\File;
  * Una frase inglese nuova NON va aggiunta qui: va tradotta in lang/it.json.
  */
 const ITALIAN_ORIGINALS = [
-    'Carte', 'Collezione', 'Gestione errori', 'Gestione espansioni', 'Gestione utenti', 'Mazzi', 'Ultime uscite',
+    'Carte', 'Collezione', 'Desideri', 'Gestione errori', 'Gestione espansioni', 'Gestione utenti', 'Mazzi', 'Ultime uscite',
 ];
 
 /**
