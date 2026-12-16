@@ -168,8 +168,7 @@
                         <div class="flex flex-wrap items-center gap-3 text-sm text-gray-800 dark:text-gray-200">
                             @if ($wished === 0)
                                 <button type="button" data-wish data-card="{{ $card->id }}" data-delta="1"
-                                    class="rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">Aggiungi
-                                    ai desideri</button>
+                                    class="rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">Aggiungi ai desideri</button>
                             @else
                                 <span class="font-semibold">Desiderata ×{{ $wished }}</span>
                                 <button type="button" data-wish data-card="{{ $card->id }}" data-delta="-1"
