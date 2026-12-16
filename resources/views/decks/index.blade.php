@@ -2,6 +2,7 @@
     <x-slot name="header">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="text-xl font-semibold leading-tight text-gray-800 dark:text-gray-200">Mazzi</h2>
+            <a href="{{ route('decks.compare') }}"><x-secondary-button type="button">Confronta mazzi</x-secondary-button></a>
             @auth
                 <a href="{{ route('decks.create') }}"><x-primary-button type="button">Nuovo mazzo</x-primary-button></a>
                 <a href="{{ route('decks.import') }}"><x-secondary-button type="button">Importa
@@ -13,6 +14,47 @@
     <div class="py-8">
         <div class="mx-auto max-w-7xl space-y-6 px-4 sm:px-6 lg:px-8">
             <x-flash-message />
+
+            {{-- Ricerca nei mazzi: filtri GET, l'indirizzo si può salvare o condividere --}}
+            <x-bladewind.card class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
+                <form method="GET" action="{{ route('decks.index') }}" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <div>
+                        <x-input-label for="cerca" value="Nome del mazzo" />
+                        <x-text-input id="cerca" name="cerca" type="text" class="mt-1 block w-full"
+                            :value="$filters['cerca'] ?? ''" />
+                    </div>
+                    <div>
+                        <x-input-label for="leader" value="Leader" />
+                        <x-text-input id="leader" name="leader" type="text" class="mt-1 block w-full"
+                            placeholder="Nome o titolo" :value="$filters['leader'] ?? ''" />
+                    </div>
+                    <div>
+                        <x-input-label for="formato" value="Formato" />
+                        <select id="formato" name="formato"
+                            class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300">
+                            <option value="">Tutti</option>
+                            @foreach (\App\Enums\DeckFormat::cases() as $format)
+                                <option value="{{ $format->value }}" @selected(($filters['formato'] ?? '') === $format->value)>
+                                    {{ $format->label() }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    @auth
+                        <div class="flex items-end">
+                            <label class="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+                                <input type="checkbox" name="miei" value="1" @checked(! empty($filters['miei']))
+                                    class="rounded border-gray-300 dark:border-gray-700 dark:bg-gray-900">
+                                Solo i miei mazzi
+                            </label>
+                        </div>
+                    @endauth
+                    <div class="flex items-end gap-3 sm:col-span-2 lg:col-span-4">
+                        <x-primary-button>Cerca</x-primary-button>
+                        <a href="{{ route('decks.index') }}"
+                            class="text-sm text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">Azzera</a>
+                    </div>
+                </form>
+            </x-bladewind.card>
 
             <x-bladewind.card class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
                 {{-- Elenco a schede invece di una tabella: su schermi stretti va a capo senza uscire dalla pagina --}}
@@ -54,7 +96,8 @@
                             </div>
                         </li>
                     @empty
-                        <li class="text-gray-500 dark:text-gray-400">Nessun mazzo.</li>
+                        <li class="text-gray-500 dark:text-gray-400">
+                            {{ $hasFilters ? 'Nessun mazzo corrisponde ai filtri.' : 'Nessun mazzo.' }}</li>
                     @endforelse
                 </ul>
             </x-bladewind.card>

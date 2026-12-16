@@ -21,8 +21,14 @@
                                 <span class="text-xs text-gray-500 dark:text-gray-400">(questa)</span>
                             @endif
                         </div>
-                        <a class="text-sm text-gray-800 hover:underline dark:text-gray-100"
-                            href="{{ route('decks.show', [$deck->user->name, $deck->name, $v->version]) }}">Consulta</a>
+                        <div class="flex items-center gap-4">
+                            @if ($v->previous_version_id)
+                                <a class="text-sm text-gray-800 hover:underline dark:text-gray-100"
+                                    href="{{ route('decks.compare', ['a' => $v->previous_version_id, 'b' => $v->id]) }}">Confronta con la precedente</a>
+                            @endif
+                            <a class="text-sm text-gray-800 hover:underline dark:text-gray-100"
+                                href="{{ route('decks.show', [$deck->user->name, $deck->name, $v->version]) }}">Consulta</a>
+                        </div>
                     </div>
                 </x-bladewind.card>
             @endforeach

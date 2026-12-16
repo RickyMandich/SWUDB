@@ -16,14 +16,20 @@ class CardSearch
      * Parametri GET accettati da apply(): condivisi dalla pagina /carte e dalla ricerca dell'editor mazzi
      */
     public const FILTER_KEYS = [
-        'nome', 'espansioni', 'tipi', 'aspetti', 'tratti',
+        'nome', 'testo', 'rarita', 'arene', 'espansioni', 'tipi', 'aspetti', 'tratti',
         'costo_min', 'costo_max', 'vita_min', 'vita_max', 'potenza_min', 'potenza_max',
         'unique_card',
     ];
 
     /**
-     * Options for the <x-cards-filter> component (expansions, types, aspects, traits) plus the min/max bounds
-     * Opzioni per il componente <x-cards-filter> (espansioni, tipi, aspetti, tratti) più i limiti min/max
+     * Card rarities in the order they are shown (same values as the cards.rarity column)
+     * Rarità delle carte nell'ordine in cui si mostrano (stessi valori della colonna cards.rarity)
+     */
+    public const RARITIES = ['Comune', 'Non Comune', 'Rara', 'Leggendaria', 'Speciale'];
+
+    /**
+     * Options for the <x-cards-filter> component (expansions, types, aspects, traits, rarities, arenas) plus the min/max bounds
+     * Opzioni per il componente <x-cards-filter> (espansioni, tipi, aspetti, tratti, rarità, arene) più i limiti min/max
      */
     public function filterOptions(): array
     {
@@ -38,6 +44,8 @@ class CardSearch
             'types' => Card::originals()->distinct()->orderBy('type')->pluck('type'),
             'aspects' => Aspect::orderBy('order')->get(['id', 'name']),
             'traits' => CardTrait::orderBy('name')->pluck('name'),
+            'rarities' => collect(self::RARITIES),
+            'arenas' => Card::originals()->whereNotNull('arena')->distinct()->orderBy('arena')->pluck('arena'),
         ];
     }
 
@@ -68,7 +76,16 @@ class CardSearch
 
         return $query
             ->when(! $includeVariants, fn ($q) => $q->originals())
-            ->when($filters['nome'] ?? null, fn ($q, $nome) => $q->where('name', 'like', "%{$nome}%"))
+            // il nome cerca anche nel sottotitolo (es. "Luke" trova "Luke Skywalker - Faithful Friend")
+            ->when($filters['nome'] ?? null, fn ($q, $nome) => $q->where(
+                fn ($q2) => $q2->where('name', 'like', "%{$nome}%")->orWhere('title', 'like', "%{$nome}%")
+            ))
+            // testo della carta e testo "in gioco" (deploy_text)
+            ->when($filters['testo'] ?? null, fn ($q, $testo) => $q->where(
+                fn ($q2) => $q2->where('text', 'like', "%{$testo}%")->orWhere('deploy_text', 'like', "%{$testo}%")
+            ))
+            ->when($filters['rarita'] ?? null, fn ($q, $rarita) => $q->whereIn('rarity', (array) $rarita))
+            ->when($filters['arene'] ?? null, fn ($q, $arene) => $q->whereIn('arena', (array) $arene))
             ->when($filters['espansioni'] ?? null, fn ($q, $exp) => $q->whereIn('expansion', (array) $exp))
             ->when($filters['tipi'] ?? null, fn ($q, $tipi) => $q->whereIn('type', (array) $tipi))
             ->when($filters['aspetti'] ?? null, function ($q, $aspetti) {

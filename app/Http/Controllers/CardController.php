@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Card;
+use App\Models\Deck;
+use App\Models\DeckCard;
 use App\Services\CardSearch;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -11,6 +13,9 @@ use Illuminate\View\View;
 
 class CardController extends Controller
 {
+    /** How many decks the card page lists (the rest is summed up in a line) / Quanti mazzi elenca la scheda (il resto è in una riga) */
+    private const USED_IN_DECKS_LIMIT = 12;
+
     public function index(Request $request, CardSearch $search): View
     {
         $cards = $search
@@ -28,7 +33,7 @@ class CardController extends Controller
      * Shows the public detail page for a single card, identified by expansion+number (not cid)
      * Mostra la pagina di dettaglio pubblica di una singola carta, identificata da espansione+numero (non cid)
      */
-    public function show(string $expansion, int $number): View|RedirectResponse
+    public function show(Request $request, string $expansion, int $number): View|RedirectResponse
     {
         $query = Card::with(['aspects', 'traits', 'expansionModel', 'originalCard'])
             ->where('expansion', $expansion)
@@ -45,7 +50,24 @@ class CardController extends Controller
 
         $card->load(['variants' => fn ($q) => $q->orderBy('variant_code')->orderBy('expansion')->orderBy('number')]);
 
-        return view('cards.show', compact('card'));
+        // Mazzi che usano la carta: solo l'ultima versione e solo quelli che chi guarda può vedere (i mazzi hanno solo originali)
+        $usedIn = Deck::latestVersions()->visibleTo($request->user())
+            ->whereHas('cards', fn ($q) => $q->where('cards.id', $card->id));
+        $decksCount = (clone $usedIn)->count();
+        $decks = $usedIn->with(['user', 'leaders'])
+            ->select('decks.*')
+            ->addSelect(['copies' => DeckCard::select('quantity')->whereColumn('deck_id', 'decks.id')->where('card_id', $card->id)->limit(1)])
+            ->orderByDesc('copies')
+            ->latest('decks.updated_at')
+            ->limit(self::USED_IN_DECKS_LIMIT)
+            ->get();
+
+        // copie desiderate dall'utente (solo con email verificata, come la lista desideri)
+        $wished = $request->user()?->hasVerifiedEmail()
+            ? (int) $request->user()->wishlistCards()->where('card_id', $card->id)->value('quantity')
+            : null;
+
+        return view('cards.show', ['card' => $card, 'decksCount' => $decksCount, 'decks' => $decks, 'decksLimit' => self::USED_IN_DECKS_LIMIT, 'wished' => $wished]);
     }
 
     public function newReleases(Request $request): View

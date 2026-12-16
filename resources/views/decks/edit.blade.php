@@ -58,7 +58,7 @@
                 <h3 class="mb-3 font-semibold text-gray-800 dark:text-gray-100">Aggiungi carte</h3>
 
                 <x-cards-filter embedded :open="false" :aspects="$aspects" :traits="$traits" :types="$types"
-                    :expansions="$expansions" :filters="[]" :bounds="$bounds" :action="route('decks.search-cards', [$deck->user->name, $deck->name])"
+                    :expansions="$expansions" :rarities="$rarities" :arenas="$arenas" :filters="[]" :bounds="$bounds" :action="route('decks.search-cards', [$deck->user->name, $deck->name])"
                     x-on:submit.prevent="search($event.target)" />
 
                 <p x-show="error" x-text="error" class="mt-3 text-sm text-red-600 dark:text-red-400"></p>
@@ -177,6 +177,9 @@
                 </form>
                 <a href="{{ route('decks.gap', [$deck->user->name, $deck->name, $deck->version]) }}">
                     <x-secondary-button type="button">Carte mancanti / presenti</x-secondary-button>
+                </a>
+                <a href="{{ route('decks.draws', [$deck->user->name, $deck->name, $deck->version]) }}">
+                    <x-secondary-button type="button">Probabilità di pescata</x-secondary-button>
                 </a>
                 <a href="{{ route('decks.show', [$deck->user->name, $deck->name]) }}">
                     <x-primary-button type="button">Vedi mazzo</x-primary-button>

@@ -4,6 +4,7 @@
 > Una sezione per piano, stesso numero e stessi numeri di step. Quando un piano è finito: spuntare qui e rinominare il file in `implementationPlan-V-NN-...md`.
 
 ## Documentazione e infrastruttura trasversale
+- [x] GitHub Action `.github/workflows/test.yml` (2026-12-15): esegue solo la suite Pest a ogni push sui branch `new-*` (convenzione del progetto; `spring`, `laravel` e `php` sono altri progetti; `new` ha già il job `test` nel workflow di deploy); `concurrency` per branch con annullamento del giro precedente; README (sezione "Test") aggiornato. Da verificare: il primo push su `new-sviluppo` fa partire il workflow
 - [x] Fix `403 invalid signature` sul link di verifica email in produzione: `trustProxies(at: '*')` in `bootstrap/app.php` (Traefik → nginx → php-fpm), README aggiornato (2026-12-11). Da verificare sulla VM dopo il prossimo deploy: nuova mail di verifica con link `https://` e click ok
 - [x] README.md sostituito con la documentazione reale del progetto
 - [x] README riallineato al codice e ai piani numerati (stato reale, icone, mail, vista dettaglio errore)
@@ -472,12 +473,54 @@
   - [x] 27.5 Chiusura: README aggiornato, piano rinominato in V-27
   - [ ] A mano: cancellare `resources/views/dashboard.blade.php` e `resources/views/welcome.blade.php` (non le uso più, io non posso eliminare file)
   - [ ] Dopo il deploy: aprire il sito da non loggato, login/logout, registrare un account di prova, guardare le email di verifica e reset, incollare il link di una carta in una chat
-- [ ] 28 — Ricerca: testo, rarità, arena, nome anche nel sottotitolo; filtri sulla lista mazzi (`implementationPlan-28-ricerca.md`)
-- [ ] 29 — In quali mazzi è usata una carta (`implementationPlan-29-cartaUsataNeiMazzi.md`)
-- [ ] 30 — Probabilità di pescata (`implementationPlan-30-probabilitaPescata.md`)
-- [ ] 31 — Confronto tra mazzi e tra versioni (`implementationPlan-31-confrontoMazzi.md`)
-- [ ] 32 — Lista desideri, con acquisto diretto che la svuota (`implementationPlan-32-listaDesideri.md`)
-- [ ] 33 — Completamento dei set (`implementationPlan-33-completamentoSet.md`)
+- [x] 28 — Ricerca ✅ (`implementationPlan-V-28-ricerca.md`, codice applicato il 2026-12-15; suite in cloud sul branch `sviluppo`: 339 passati, 1 saltato)
+  - [x] 28.1 `CardSearch`: `testo`, `rarita`, `arene`, nome anche nel sottotitolo, opzioni `rarities` e `arenas`
+  - [x] 28.2 `<x-cards-filter>`: campo "Testo della carta" e badge Rarità e Arena (visibili in `/carte`, `/collezione` e nell'editor mazzi)
+  - [x] 28.3 Ricerca dell'editor mazzi: validazione di `testo`, `rarita.*`, `arene.*` (l'API `/api/cards/search` non valida a mano, prende i nuovi filtri da `FILTER_KEYS`)
+  - [x] 28.4 `Deck::latestVersions()` e `Deck::visibleTo()`
+  - [x] 28.5 Lista `/mazzi` con `cerca`, `leader`, `formato`, `miei`
+  - [x] 28.6 Test: `CardSearchTest`, `DeckPagesTest`, nuovo `DeckListFilterTest`
+  - [x] 28.7 README (filtri, limite sull'HTML, filtri lista mazzi, parametri API)
+  - [ ] A mano: filtro testo + rarità + arena su `/carte`, gli stessi campi nell'editor mazzi e in `/collezione`, filtri della lista mazzi da telefono
+- [x] 29 — In quali mazzi è usata una carta ✅ (`implementationPlan-V-29-cartaUsataNeiMazzi.md`, codice applicato il 2026-12-15; vedi la suite del branch `sviluppo` per l'esito)
+  - [x] 29.1 `CardController::show`: mazzi (ultime versioni, visibili a chi guarda) con le copie e il totale
+  - [x] 29.2 `cards/show.blade.php`: riquadro "Usata nei mazzi (N)", 12 mazzi e "…e altri N"
+  - [x] 29.3 Test `tests/Feature/Cards/CardUsageTest.php`
+  - [x] 29.4 README
+  - [ ] A mano: guardare la scheda di una carta usata in più mazzi, da ospite e da loggato con un mazzo privato
+- [x] 30 — Probabilità di pescata ✅ (`implementationPlan-V-30-probabilitaPescata.md`, codice applicato il 2026-12-15; vedi la suite del branch `sviluppo` per l'esito)
+  - [x] 30.1 `App\Services\DrawProbability` (`cardsSeen`, `atLeast`, `expected`)
+  - [x] 30.2 `DeckController::draws` e rotta `decks.draws` (prima di `decks.show`)
+  - [x] 30.3 Vista `decks/draws.blade.php` e link in `decks/show` e `decks/edit`
+  - [x] 30.4 Test `DrawProbabilityTest` e `DeckDrawsTest`
+  - [x] 30.5 README
+  - [ ] A mano: confrontare 2–3 numeri con un calcolatore ipergeometrico esterno e verificare sul regolamento ufficiale mano iniziale (6) e carte pescate per turno (2)
+  - Nel backlog resta "Statistica probabilità ipergeometrica nelle statistiche mazzo": questa pagina la copre, da togliere dal backlog se ti basta
+- [x] 31 — Confronto tra mazzi e tra versioni ✅ (`implementationPlan-V-31-confrontoMazzi.md`, codice applicato il 2026-12-15; vedi la suite del branch `sviluppo` per l'esito)
+  - [x] 31.1 `App\Services\DeckComparer`
+  - [x] 31.2 `DeckController::compare` e rotta `decks.compare` (404 per id inesistente, 403 per privato altrui)
+  - [x] 31.3 Vista `decks/compare.blade.php` (riepilogo, solo A/B, quantità diverse, "In comune" richiudibile, curve a barre CSS)
+  - [x] 31.4 Punti d'ingresso: `decks/versions`, `decks/show`, `decks/index`
+  - [x] 31.5 Test `DeckComparerTest` e `DeckCompareTest`
+  - [x] 31.6 README
+  - [ ] A mano: confrontare due mazzi tuoi e due versioni dello stesso mazzo da telefono
+- [x] 32 — Lista desideri ✅ (`implementationPlan-V-32-listaDesideri.md`, codice applicato il 2026-12-16; vedi la suite del branch `sviluppo` per l'esito)
+  - [x] 32.1 Migrazione `2026_12_15_100000_create_wishlist_cards_table`, `WishlistCard` (con `forgetFor`), `User::wishlistCards()`
+  - [x] 32.2 `CollectionController::add` e `update` tolgono la riga dei desideri; risposta con `wishlist_removed`
+  - [x] 32.3 `WishlistController` (`index`, `adjust`) e rotte `/desideri`
+  - [x] 32.4 Vista `wishlist/index.blade.php` (con lista da copiare), pulsante nella scheda carta, voce "Desideri" in navigazione
+  - [x] 32.5 Test `WishlistTest` e quattro test in `CollectionTest`
+  - [x] 32.6 README; la voce "Wishlist" del backlog non c'era (era già stata tolta)
+  - [ ] Dopo il deploy: `php artisan migrate` (nuova tabella `wishlist_cards`; dal deploy lo fa `post-deploy.sh`)
+  - [ ] A mano: aggiungere una carta ai desideri dalla sua scheda, comprarne una variante dalla lista, copiare la lista
+- [x] 33 — Completamento dei set ✅ (`implementationPlan-V-33-completamentoSet.md`, codice applicato il 2026-12-16; vedi la suite del branch `sviluppo` per l'esito)
+  - [x] 33.1 `App\Services\SetCompletion`
+  - [x] 33.2 `/collezione` con `stato` (`tutte`, `possedute`, `mancanti`) e i tre pulsanti
+  - [x] 33.3 Pagina `/collezione/set` (`collection.sets`) e link nell'header di `collection/index`
+  - [x] 33.4 Test `SetCompletionTest` e sette test in `CollectionTest`
+  - [x] 33.5 README
+  - [ ] A mano: guardare `/collezione/set` con la collezione vera, "Vedi le mancanti" di un set e i tre pulsanti da telefono
+  - Nota: i set sono le espansioni con `group_main_expansion` vuoto o uguale al proprio codice (come le opzioni del filtro); se nel database un set di sole promo ha il gruppo vuoto comparirebbe tra i set: da controllare sui dati veri
 
 ## Backlog (non pianificato in dettaglio)
 - Condivisione social dei mazzi

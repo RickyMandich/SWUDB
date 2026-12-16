@@ -31,6 +31,12 @@
                         <x-secondary-button type="button">Carte mancanti</x-secondary-button>
                     </a>
                 @endauth
+                <a href="{{ route('decks.compare', ['a' => $deck->id]) }}">
+                    <x-secondary-button type="button">Confronta</x-secondary-button>
+                </a>
+                <a href="{{ route('decks.draws', [$deck->user->name, $deck->name, $deck->version]) }}">
+                    <x-secondary-button type="button">Probabilità di pescata</x-secondary-button>
+                </a>
                 <a href="{{ route('decks.export', [$deck->user->name, $deck->name, 'txt', $deck->version]) }}">
                     <x-secondary-button type="button">Esporta TXT</x-secondary-button>
                 </a>

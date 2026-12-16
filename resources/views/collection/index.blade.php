@@ -1,10 +1,29 @@
 <x-app-layout title="Collezione">
     <x-slot name="header">
-        <h2 class="text-xl font-semibold leading-tight text-gray-800 dark:text-gray-200">La mia collezione</h2>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <h2 class="text-xl font-semibold leading-tight text-gray-800 dark:text-gray-200">La mia collezione</h2>
+            <a href="{{ route('collection.sets') }}"><x-secondary-button type="button">Completamento dei set</x-secondary-button></a>
+        </div>
     </x-slot>
 
+    <div class="mx-auto max-w-5xl px-4 pt-6">
+        {{-- Tutte / Possedute / Mancanti: link GET che conservano i filtri; possedute e mancanti mostrano solo le carte originali --}}
+        <nav aria-label="Stato" class="inline-flex overflow-hidden rounded-md border border-gray-200 dark:border-gray-700">
+            @foreach ($states as $key => $label)
+                <a href="{{ request()->fullUrlWithQuery(['stato' => $key, 'page' => null]) }}"
+                    @if ($stato === $key) aria-current="page" @endif
+                    class="px-4 py-2 text-sm font-medium transition-colors {{ $stato === $key ? 'bg-indigo-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700' }} {{ $loop->first ? '' : 'border-l border-gray-200 dark:border-gray-700' }}">
+                    {{ $label }}
+                </a>
+            @endforeach
+        </nav>
+        @if ($stato !== 'tutte')
+            <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">Si contano le carte originali: averne una qualunque versione vale come averla.</p>
+        @endif
+    </div>
+
     <div class="mx-auto max-w-5xl px-4 py-6">
-        <x-cards-filter :aspects="$aspects" :traits="$traits" :types="$types" :expansions="$expansions" :filters="$filters"
+        <x-cards-filter :aspects="$aspects" :traits="$traits" :types="$types" :expansions="$expansions" :rarities="$rarities" :arenas="$arenas" :filters="$filters"
             :bounds="$bounds" :action="route('collection.index')" />
     </div>
 

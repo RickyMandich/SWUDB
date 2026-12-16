@@ -48,6 +48,27 @@ class Deck extends Model
         return static::query()->where('user_id', $this->user_id)->where('name', $this->name);
     }
 
+    /**
+     * Only the newest version of each deck (the ones without a next version)
+     * Solo l'ultima versione di ogni mazzo (quelle senza una versione successiva)
+     */
+    public function scopeLatestVersions(Builder $query): void
+    {
+        $query->whereDoesntHave('nextVersion');
+    }
+
+    /**
+     * Decks the given person can see: the public ones, plus their own if logged in
+     * Mazzi che la persona può vedere: quelli pubblici, più i propri se è loggata
+     */
+    public function scopeVisibleTo(Builder $query, ?User $user): void
+    {
+        $query->where(function (Builder $q) use ($user) {
+            $q->where('is_public', true)
+                ->when($user, fn (Builder $q2, User $u) => $q2->orWhere('user_id', $u->id));
+        });
+    }
+
     public function user()
     {
         return $this->belongsTo(User::class);

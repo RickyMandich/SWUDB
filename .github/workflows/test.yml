@@ -1,0 +1,51 @@
+name: Test (branch new-*)
+
+# Esegue solo la suite Pest, senza build dell'immagine né deploy.
+# Nella repo i branch `spring`, `laravel` e `php` sono progetti diversi senza storia in comune con il sito:
+# la suite gira solo sui branch di questo progetto, cioè `new-{obiettivo}` (convenzione del progetto: `new/...` non si può usare perché esiste già il branch `new`).
+# `new` ha già il job `test` dentro `deploy-unlimiteddb.yml` (prima di build e deploy), quindi qui non si ripete.
+on:
+  push:
+    branches:
+      - 'new-*'
+
+# un solo giro di test per branch: un push nuovo annulla quello ancora in corso
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      LOG_CHANNEL: 'null'
+    steps:
+      - uses: actions/checkout@v4
+
+      # stesse versioni degli stage del Dockerfile (PHP 8.2, Node 20)
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, bcmath, xml, gd, zip, pdo_sqlite, sqlite3
+          coverage: none
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: ramsey/composer-install@v3
+
+      - name: Preparazione .env
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      # le viste includono @vite: senza public/build/manifest.json ogni pagina darebbe errore
+      - name: Build asset frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Test
+        run: composer test

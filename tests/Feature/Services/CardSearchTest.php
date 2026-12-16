@@ -131,3 +131,62 @@ test('it filters by unique_card correctly', function () {
     expect($results)->toHaveCount(2)
         ->and($results->pluck('name')->toArray())->toContain('Card 2', 'Card 3');
 });
+
+// ---------------------------------------------------------------- piano 28: ricerca
+
+test('the name filter also matches the subtitle', function () {
+    Card::create(['expansion' => 'SOR', 'number' => 4, 'name' => 'Luke Skywalker', 'title' => 'Faithful Friend', 'type' => 'Leader', 'cid' => 'c5', 'rarity' => 'Rara', 'unique_card' => true]);
+
+    $names = $this->search->apply(Card::query(), ['nome' => 'Faithful'])->pluck('name')->all();
+
+    expect($names)->toBe(['Luke Skywalker']);
+});
+
+test('the text filter looks into the card text and the deploy text', function () {
+    Card::create(['expansion' => 'SOR', 'number' => 4, 'name' => 'Con testo', 'type' => 'Unità', 'cid' => 'c5', 'rarity' => 'Comune', 'unique_card' => false, 'text' => 'Sentinel. Exhaust an enemy unit.']);
+    Card::create(['expansion' => 'SOR', 'number' => 5, 'name' => 'Con testo in gioco', 'type' => 'Leader', 'cid' => 'c6', 'rarity' => 'Comune', 'unique_card' => true, 'deploy_text' => 'On Attack: heal a base.']);
+
+    $inText = $this->search->apply(Card::query(), ['testo' => 'Exhaust'])->pluck('name')->all();
+    $inDeploy = $this->search->apply(Card::query(), ['testo' => 'heal a base'])->pluck('name')->all();
+
+    expect($inText)->toBe(['Con testo'])
+        ->and($inDeploy)->toBe(['Con testo in gioco']);
+});
+
+test('the rarity filter accepts more than one rarity', function () {
+    $names = $this->search->apply(Card::query(), ['rarita' => ['Rara', 'Leggendaria']])->orderBy('name')->pluck('name')->all();
+
+    expect($names)->toBe(['Card 3', 'Card 4']);
+});
+
+test('the arena filter keeps only the chosen arenas', function () {
+    Card::where('cid', 'c1')->update(['arena' => 'Terra']);
+    Card::where('cid', 'c2')->update(['arena' => 'Spazio']);
+
+    $ground = $this->search->apply(Card::query(), ['arene' => ['Terra']])->pluck('name')->all();
+    $both = $this->search->apply(Card::query(), ['arene' => ['Terra', 'Spazio']])->orderBy('name')->pluck('name')->all();
+
+    expect($ground)->toBe(['Card 1'])
+        ->and($both)->toBe(['Card 1', 'Card 2']);
+});
+
+test('the new filters combine with the existing ones', function () {
+    Card::where('cid', 'c2')->update(['arena' => 'Terra', 'text' => 'Sentinel']);
+    Card::where('cid', 'c4')->update(['arena' => 'Terra', 'text' => 'Sentinel']);
+
+    $names = $this->search->apply(Card::query(), [
+        'testo' => 'Sentinel', 'arene' => ['Terra'], 'rarita' => ['Leggendaria'], 'tipi' => ['Unità'],
+    ])->pluck('name')->all();
+
+    expect($names)->toBe(['Card 4']);
+});
+
+test('the filter options list the fixed rarities and the arenas in use', function () {
+    Card::where('cid', 'c1')->update(['arena' => 'Terra']);
+    Card::where('cid', 'c2')->update(['arena' => 'Spazio']);
+
+    $options = $this->search->filterOptions();
+
+    expect($options['rarities']->all())->toBe(['Comune', 'Non Comune', 'Rara', 'Leggendaria', 'Speciale'])
+        ->and($options['arenas']->all())->toBe(['Spazio', 'Terra']);
+});

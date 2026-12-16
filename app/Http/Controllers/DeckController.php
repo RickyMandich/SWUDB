@@ -9,7 +9,9 @@ use App\Models\Deck;
 use App\Models\User;
 use App\Services\CardSearch;
 use App\Services\DeckExporter;
+use App\Services\DeckComparer;
 use App\Services\DeckGapCalculator;
+use App\Services\DrawProbability;
 use App\Services\DeckValidation\DeckFormatValidatorFactory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -46,18 +48,34 @@ class DeckController extends Controller
     /**
      * Elenca i mazzi pubblici più quelli dell'utente loggato
      */
-    public function index(): View
+    public function index(Request $request): View
     {
-        $decks = Deck::with('leaders', 'baseCard', 'user') // eager load: anteprima nella lista senza N+1
-            ->whereDoesntHave('nextVersion') // solo l'ultima versione di ogni catena
-            ->where(function ($q) {
-                $q->where('is_public', true)
-                    ->when(auth()->id(), fn ($q, $userId) => $q->orWhere('user_id', $userId));
-            })
-            ->latest()
-            ->paginate(20);
+        $user = $request->user();
+        $validated = $request->validate([
+            'cerca' => ['nullable', 'string', 'max:100'],
+            'leader' => ['nullable', 'string', 'max:100'],
+            'formato' => ['nullable', Rule::enum(DeckFormat::class)],
+            'miei' => ['nullable', 'boolean'],
+        ]);
 
-        return view('decks.index', compact('decks'));
+        $decks = Deck::with('leaders', 'baseCard', 'user') // eager load: anteprima nella lista senza N+1
+            ->latestVersions() // solo l'ultima versione di ogni catena
+            ->visibleTo($user)
+            ->when($validated['cerca'] ?? null, fn ($q, $nome) => $q->where('name', 'like', "%{$nome}%"))
+            ->when($validated['leader'] ?? null, fn ($q, $leader) => $q->whereHas('leaders', fn ($l) => $l->where(
+                fn ($l2) => $l2->where('cards.name', 'like', "%{$leader}%")->orWhere('cards.title', 'like', "%{$leader}%")
+            )))
+            ->when($validated['formato'] ?? null, fn ($q, $formato) => $q->where('format', $formato))
+            ->when($user && $request->boolean('miei'), fn ($q) => $q->where('user_id', $user->id))
+            ->latest()
+            ->paginate(20)
+            ->withQueryString();
+
+        return view('decks.index', [
+            'decks' => $decks,
+            'filters' => $validated,
+            'hasFilters' => collect($validated)->contains(fn ($v) => filled($v) && $v !== '0' && $v !== false),
+        ]);
     }
 
     public function create(): View
@@ -269,6 +287,99 @@ class DeckController extends Controller
     }
 
     /**
+     * Side by side comparison of two decks or of two versions of the same deck, chosen by id (?a=12&b=15)
+     * Confronto affiancato tra due mazzi o tra due versioni dello stesso mazzo, scelti per id (?a=12&b=15)
+     */
+    public function compare(Request $request, DeckComparer $comparer): View
+    {
+        $validated = $request->validate([
+            'a' => ['nullable', 'integer', 'min:1'],
+            'b' => ['nullable', 'integer', 'min:1'],
+        ]);
+
+        // id inesistente → 404, mazzo privato altrui → 403
+        $find = function (?int $id) {
+            if ($id === null) {
+                return null;
+            }
+            $deck = Deck::findOrFail($id);
+            Gate::authorize('view', $deck);
+
+            return $deck;
+        };
+        $a = $find(isset($validated['a']) ? (int) $validated['a'] : null);
+        $b = $find(isset($validated['b']) ? (int) $validated['b'] : null);
+
+        // tutte le versioni dei mazzi che chi guarda può vedere, per i due menu a tendina
+        $options = Deck::visibleTo($request->user())->with('user')->get()
+            ->sortBy([['user.name', 'asc'], ['name', 'asc'], ['version', 'asc']])
+            ->values();
+
+        return view('decks.compare', [
+            'a' => $a,
+            'b' => $b,
+            'options' => $options,
+            'comparison' => $a && $b ? $comparer->compare($a, $b) : null,
+        ]);
+    }
+
+    /**
+     * Draw probabilities of the deck (leader and base excluded): per card, and a summary of the opening hand
+     * Probabilità di pescata del mazzo (leader e base esclusi): per carta, e un riepilogo della mano iniziale
+     */
+    public function draws(Request $request, DrawProbability $probability, string $username, string $deckname, ?int $version = null): View
+    {
+        $deck = $this->resolveDeck($username, $deckname, $version);
+        Gate::authorize('view', $deck);
+
+        $validated = $request->validate([
+            'mano' => ['nullable', 'integer', 'min:1', 'max:10'],
+            'pesca' => ['nullable', 'integer', 'min:0', 'max:5'],
+        ]);
+        $hand = (int) ($validated['mano'] ?? DrawProbability::OPENING_HAND);
+        $perTurn = (int) ($validated['pesca'] ?? DrawProbability::DRAW_PER_TURN);
+
+        $deck->load(['cards', 'user']);
+        $main = $deck->cards
+            ->reject(fn (Card $card) => in_array($card->type, ['Leader', 'Base']))
+            ->sortBy([['cost', 'asc'], ['name', 'asc']])
+            ->values();
+        $copies = fn (Card $card): int => (int) $card->pivot->quantity;
+        $size = $main->sum($copies);
+        $opening = $probability->cardsSeen(1, $hand, $perTurn, $size);
+
+        $rows = $main->map(fn (Card $card) => [
+            'card' => $card,
+            'copies' => $copies($card),
+            'chances' => collect(DrawProbability::TURNS)->mapWithKeys(fn (int $turn) => [
+                $turn => $probability->atLeast($size, $copies($card), $probability->cardsSeen($turn, $hand, $perTurn, $size)),
+            ])->all(),
+        ]);
+
+        $copiesWhere = fn (callable $filter): int => $main->filter($filter)->sum($copies);
+        $summary = [
+            ['label' => 'Almeno una carta di costo 2 o meno', 'chance' => $probability->atLeast($size, $copiesWhere(fn (Card $c) => $c->cost !== null && $c->cost <= 2), $opening, 1)],
+            ['label' => 'Almeno due carte di costo 3 o meno', 'chance' => $probability->atLeast($size, $copiesWhere(fn (Card $c) => $c->cost !== null && $c->cost <= 3), $opening, 2)],
+            ['label' => 'Almeno due unità', 'chance' => $probability->atLeast($size, $copiesWhere(fn (Card $c) => $c->type === 'Unità'), $opening, 2)],
+        ];
+        $expectedByType = $main->groupBy('type')
+            ->map(fn ($cards) => $probability->expected($size, $cards->sum($copies), $opening))
+            ->sortKeys();
+
+        return view('decks.draws', [
+            'deck' => $deck,
+            'rows' => $rows,
+            'size' => $size,
+            'hand' => $hand,
+            'perTurn' => $perTurn,
+            'turns' => DrawProbability::TURNS,
+            'summary' => $summary,
+            'expectedByType' => $expectedByType,
+            'opening' => $opening,
+        ]);
+    }
+
+    /**
      * Reindirizza alla sezione statistiche incorporata a fondo pagina nella vista show del mazzo
      */
     public function statistics(string $username, string $deckname, ?int $version = null): RedirectResponse
@@ -446,6 +557,11 @@ class DeckController extends Controller
             'nome' => ['nullable', 'string', 'max:100'],
             'tipi' => ['nullable', 'array'],
             'tipi.*' => ['string', Rule::in(self::DECK_CARD_TYPES)],
+            'testo' => ['nullable', 'string', 'max:100'],
+            'rarita' => ['nullable', 'array'],
+            'rarita.*' => ['string', Rule::in(CardSearch::RARITIES)],
+            'arene' => ['nullable', 'array'],
+            'arene.*' => ['string', 'max:50'],
             'page' => ['nullable', 'integer', 'min:1'],
         ]);
 
