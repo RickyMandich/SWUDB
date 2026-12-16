@@ -77,13 +77,13 @@ class WishlistFiller
     }
 
     /**
-     * For every deck card: owned + wished = target, or (owned >= target and wished = 0). Wished quantities are rewritten, also downwards.
+     * For every deck card: raises the wish until owned + wished reaches the target. A wish is never lowered nor removed.
      * Every version of a card counts as owned. A target of 0 leaves that kind of card untouched.
      *
-     * Per ogni carta da mazzo: possedute + desiderate = obiettivo, oppure (possedute >= obiettivo e desiderate = 0). Le quantità desiderate vengono riscritte, anche al ribasso.
+     * Per ogni carta da mazzo: alza il desiderio finché possedute + desiderate arrivano all'obiettivo. Un desiderio non viene mai abbassato né tolto.
      * Ogni versione di una carta conta come posseduta. Con obiettivo 0 quel tipo di carta non viene toccato.
      *
-     * @return int cards wished after the fill / carte desiderate dopo il completamento
+     * @return int wishes added or raised / desideri aggiunti o aumentati
      */
     public function fill(User $user, int $copies, int $leaderBaseCopies): int
     {
@@ -94,35 +94,29 @@ class WishlistFiller
                 ->selectRaw('COALESCE(cards.original_card_id, cards.id) as base_id, SUM(collection_cards.quantity) as qty')
                 ->groupByRaw('COALESCE(cards.original_card_id, cards.id)')
                 ->pluck('qty', 'base_id');
+            $current = WishlistCard::where('user_id', $user->id)->lockForUpdate()->pluck('quantity', 'card_id');
 
-            $wished = 0;
+            $changed = 0;
             // DB::table: senza modelli e senza l'ordinamento di default di CardBuilder, a blocchi per non riempire la memoria
             DB::table('cards')->whereNull('original_card_id')->whereIn('type', Card::DECK_TYPES)
                 ->select('id', 'type')
-                ->chunkById(500, function ($cards) use ($user, $owned, $copies, $leaderBaseCopies, &$wished) {
+                ->chunkById(500, function ($cards) use ($user, $owned, $current, $copies, $leaderBaseCopies, &$changed) {
                     $upsert = [];
-                    $delete = [];
 
                     foreach ($cards as $card) {
                         $target = in_array($card->type, Card::LEADER_BASE_TYPES) ? $leaderBaseCopies : $copies;
-                        if ($target === 0) {
-                            continue;
-                        }
+                        $missing = $target - (int) ($owned[$card->id] ?? 0);
 
-                        $missing = max(0, $target - (int) ($owned[$card->id] ?? 0));
-                        if ($missing === 0) {
-                            $delete[] = $card->id;
-                        } else {
+                        if ($missing > (int) ($current[$card->id] ?? 0)) {
                             $upsert[] = ['user_id' => $user->id, 'card_id' => $card->id, 'quantity' => $missing];
-                            $wished++;
+                            $changed++;
                         }
                     }
 
-                    WishlistCard::where('user_id', $user->id)->whereIn('card_id', $delete)->delete();
                     WishlistCard::upsert($upsert, ['user_id', 'card_id'], ['quantity']);
                 }, 'id');
 
-            return $wished;
+            return $changed;
         });
     }
 

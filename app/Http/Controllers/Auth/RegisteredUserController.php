@@ -41,7 +41,7 @@ class RegisteredUserController extends Controller
             'wish_leaders_bases' => ['nullable', 'integer', 'between:0,99'],
         ]);
         $copies = (int) $request->input('wish_cards', 3);
-        $leaderBaseCopies = (int) $request->input('wish_leaders_bases', 3);
+        $leaderBaseCopies = (int) $request->input('wish_leaders_bases', 1);
 
         $user = User::create([
             'name' => $request->name,

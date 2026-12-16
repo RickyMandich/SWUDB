@@ -62,7 +62,7 @@
                 </div>
                 <div>
                     <x-input-label for="wish_leaders_bases" value="Copie di leader e basi" />
-                    <x-text-input id="wish_leaders_bases" name="wish_leaders_bases" type="number" min="0" max="99" class="mt-1 block w-24" :value="old('wish_leaders_bases', 3)" />
+                    <x-text-input id="wish_leaders_bases" name="wish_leaders_bases" type="number" min="0" max="99" class="mt-1 block w-24" :value="old('wish_leaders_bases', 1)" />
                 </div>
             </div>
             <x-input-error :messages="$errors->get('wish_cards')" class="mt-2" />

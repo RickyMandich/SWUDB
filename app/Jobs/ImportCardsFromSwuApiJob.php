@@ -49,6 +49,9 @@ class ImportCardsFromSwuApiJob implements ShouldQueue
     /** Il lock scade da solo se uno scan muore senza liberarlo. */
     public const LOCK_SECONDS = 10800;
 
+    /** Avvio del primo scan non ancora concluso: resta finché uno scan arriva in fondo. */
+    public const UNFINISHED_KEY = 'cards-import:unfinished-since';
+
     public const EMAIL_CARDS_LIMIT = 100;
 
     public const EMAIL_ERRORS_LIMIT = 50;
@@ -95,13 +98,15 @@ class ImportCardsFromSwuApiJob implements ShouldQueue
         if ($state === null) {
             $progress = $this->startsRun ? $telegram->sendMessage($chatId, 'Scan avviato...') : null;
             $state = [
-                'started_at' => now()->startOfSecond()->toIso8601String(),
+                // uno scan ripreso dopo un'interruzione riparte dalla data di quello interrotto,
+                // così le carte già salvate allora contano ancora come nuove (desideri ed email)
+                'started_at' => Cache::rememberForever(self::UNFINISHED_KEY, fn () => now()->startOfSecond()->toIso8601String()),
                 'message_id' => $progress?->messageId,
                 'processed' => 0,
             ];
             Cache::put($this->stateKey(), $state, now()->addDay());
             if (! $this->startsRun) {
-                Log::warning("Scan {$this->runId}: stato perso (cache svuotata?), le carte nuove delle pagine precedenti non saranno contate");
+                Log::warning("Scan {$this->runId}: stato perso (cache svuotata?), si riparte dall'avvio del primo scan non concluso, se noto");
             }
         }
 
@@ -395,6 +400,7 @@ class ImportCardsFromSwuApiJob implements ShouldQueue
         Log::info("Scan {$this->runId}: {$summary}");
 
         Cache::forget($this->stateKey());
+        Cache::forget(self::UNFINISHED_KEY);
         $this->releaseLock();
     }
 

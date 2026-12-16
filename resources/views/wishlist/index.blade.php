@@ -13,13 +13,16 @@
 
         {{-- Completa la collezione fino a N copie (piano 37) --}}
         <form method="POST" action="{{ route('wishlist.fill') }}"
-            onsubmit="return confirm('Le quantità desiderate verranno ricalcolate. Continuare?')"
+            onsubmit="return confirm('I desideri verranno aggiunti o aumentati, mai abbassati. Continuare?')"
             class="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
             @csrf
             <h3 class="font-semibold text-gray-800 dark:text-gray-100">Completa la collezione</h3>
             <p class="mt-1 text-sm text-gray-600 dark:text-gray-300">
                 Per ogni carta desideri quello che ti manca per arrivare a queste copie, contando tutte le versioni.
-                Le quantità già desiderate vengono ricalcolate. Con 0 quel tipo di carta non cambia.
+                Con 0 quel tipo di carta non cambia.
+            </p>
+            <p class="mt-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-200">
+                Questa operazione non toglie e non abbassa mai i desideri: può solo aggiungerne o aumentarli.
             </p>
             <div class="mt-3 flex flex-wrap items-end gap-4">
                 <label class="text-sm text-gray-700 dark:text-gray-200">
@@ -29,7 +32,7 @@
                 </label>
                 <label class="text-sm text-gray-700 dark:text-gray-200">
                     Leader e basi
-                    <input type="number" name="copie_leader_basi" min="0" max="99" required value="{{ old('copie_leader_basi', 3) }}"
+                    <input type="number" name="copie_leader_basi" min="0" max="99" required value="{{ old('copie_leader_basi', 1) }}"
                         class="mt-1 block w-24 rounded-md border-gray-300 text-sm text-gray-800 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100">
                 </label>
                 <x-primary-button>Completa</x-primary-button>

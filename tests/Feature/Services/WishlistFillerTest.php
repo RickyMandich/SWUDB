@@ -47,7 +47,7 @@ function wishesOf(User $user): array
     return $user->wishlistCards()->pluck('quantity', 'card_id')->map(fn ($q) => (int) $q)->all();
 }
 
-test('fill makes owned plus wished equal to the target, or removes the wish', function () {
+test('fill raises the wishes up to the target and never lowers or removes them', function () {
     $user = User::factory()->create();
     [$luke, $vader, $leia, $none] = [makeCard(), makeCard(), makeCard(), makeCard()];
     $variant = makeCard(['original_card_id' => $vader->id, 'variant_type' => 'Hyperspace']);
@@ -55,11 +55,11 @@ test('fill makes owned plus wished equal to the target, or removes the wish', fu
     CollectionCard::create(['user_id' => $user->id, 'card_id' => $vader->id, 'quantity' => 1]);
     CollectionCard::create(['user_id' => $user->id, 'card_id' => $variant->id, 'quantity' => 1]);
     CollectionCard::create(['user_id' => $user->id, 'card_id' => $leia->id, 'quantity' => 4]);
-    WishlistCard::create(['user_id' => $user->id, 'card_id' => $luke->id, 'quantity' => 9]); // più alto: si abbassa
-    WishlistCard::create(['user_id' => $user->id, 'card_id' => $leia->id, 'quantity' => 2]); // già completa: si toglie
+    WishlistCard::create(['user_id' => $user->id, 'card_id' => $luke->id, 'quantity' => 9]); // più alto: resta
+    WishlistCard::create(['user_id' => $user->id, 'card_id' => $leia->id, 'quantity' => 2]); // già completa: resta
 
-    expect(app(WishlistFiller::class)->fill($user, 3, 3))->toBe(3)
-        ->and(wishesOf($user))->toEqual([$luke->id => 2, $vader->id => 1, $none->id => 3]);
+    expect(app(WishlistFiller::class)->fill($user, 3, 3))->toBe(2)
+        ->and(wishesOf($user))->toEqual([$luke->id => 9, $leia->id => 2, $vader->id => 1, $none->id => 3]);
 });
 
 test('fill skips tokens, uses the second number for leaders and bases, and 0 leaves them alone', function () {
@@ -73,7 +73,7 @@ test('fill skips tokens, uses the second number for leaders and bases, and 0 lea
     expect(wishesOf($user))->toEqual([$unit->id => 3, $leader->id => 1, $base->id => 1]);
 
     app(WishlistFiller::class)->fill($user, 2, 0);
-    expect(wishesOf($user))->toEqual([$unit->id => 2, $leader->id => 1, $base->id => 1]);
+    expect(wishesOf($user))->toEqual([$unit->id => 3, $leader->id => 1, $base->id => 1]);
 });
 
 test('fill handles more cards than one block and leaves the other users alone', function () {

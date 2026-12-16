@@ -544,8 +544,8 @@
 - [x] 36.4 Test e README
 
 ### 37 — Completa la collezione fino a N copie (`implementationPlan-V-37-completaCollezione.md`)
-- [x] 37.1 Pulsante in `/desideri` con due numeri (carte del mazzo; leader e basi), di default 3
-- [x] 37.2 Per ogni carta: possedute + desiderate = N, oppure possedute ≥ N e desiderate = 0
+- [x] 37.1 Pulsante in `/desideri` con due numeri (carte del mazzo, di default 3; leader e basi, di default 1)
+- [x] 37.2 Per ogni carta il desiderio sale finché possedute + desiderate = N; non viene mai abbassato né tolto (con avviso nella pagina)
 - [x] 37.3 Test e README
 
 ### 38 — Carte nuove nei desideri (`implementationPlan-V-38-carteNuoveInWishlist.md`)
@@ -553,6 +553,7 @@
 - [x] 38.2 Nella registrazione "Opzioni avanzate": aggiungi le carte che esistono già / aggiungi le carte che usciranno (indipendenti)
 - [x] 38.3 L'import a fine scansione aggiunge le carte nuove
 - [x] 38.4 Test e README
+- [x] 38.5 Uno scan ripreso dopo un'interruzione non perde le carte salvate prima (desideri ed email)
 
 ### Da controllare a mano
 - [ ] Riquadro "carte mancanti → desideri" su telefono e in tema scuro

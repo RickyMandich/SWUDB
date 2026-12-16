@@ -364,3 +364,21 @@ it('aggiunge le carte nuove ai desideri solo di chi l\'ha chiesto, senza toccare
         ->and(Card::count())->toBe(3)
         ->and($other->wishlistCards()->count())->toBe(0);
 });
+
+it('uno scan ripreso conta come nuove anche le carte salvate dallo scan interrotto', function () {
+    $collector = User::factory()->create(['wish_new_cards' => 3, 'wish_new_leaders_bases' => 1]);
+    // lo scan interrotto era partito un'ora fa e aveva già salvato questa carta
+    Cache::forever(ImportCardsFromSwuApiJob::UNFINISHED_KEY, now()->subHour()->toIso8601String());
+    $saved = makeCard();
+    $saved->forceFill(['created_at' => now()->subMinutes(30)])->save();
+    fakeSwuHttp(['admin.starwarsunlimited.com/api/card-list*' => Http::response([
+        'data' => [fakeCardEntry()],
+        'meta' => ['pagination' => ['pageCount' => 1]],
+    ])]);
+    Mail::fake();
+
+    (new ImportCardsFromSwuApiJob)->handle(app(TelegramService::class), app(CardImageDownloader::class));
+
+    expect($collector->wishlistCards()->where('card_id', $saved->id)->value('quantity'))->toEqual(3)
+        ->and(Cache::has(ImportCardsFromSwuApiJob::UNFINISHED_KEY))->toBeFalse();
+});

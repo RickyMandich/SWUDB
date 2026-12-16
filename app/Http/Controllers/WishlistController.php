@@ -129,10 +129,10 @@ class WishlistController extends Controller
             'copie_leader_basi' => ['required', 'integer', 'between:0,99'],
         ]);
 
-        $wished = $filler->fill($request->user(), (int) $validated['copie'], (int) $validated['copie_leader_basi']);
+        $changed = $filler->fill($request->user(), (int) $validated['copie'], (int) $validated['copie_leader_basi']);
 
         return redirect()->route('wishlist.index')
-            ->with('status', "Lista aggiornata: {$wished} carte desiderate per completare la collezione.")
+            ->with('status', "Lista aggiornata: {$changed} desideri aggiunti o aumentati.")
             ->with('status_level', 'success');
     }
 }
