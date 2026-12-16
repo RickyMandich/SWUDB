@@ -342,3 +342,43 @@ it('non accoda due volte la pagina successiva se la stessa pagina viene rielabor
     Queue::assertPushed(ImportCardsFromSwuApiJob::class, 1);
     Queue::assertPushed(ImportCardsFromSwuApiJob::class, fn ($job) => $job->page === 2 && $job->runId === $first->runId);
 });
+
+it('aggiunge le carte nuove ai desideri solo di chi l\'ha chiesto, senza toccare quelli esistenti', function () {
+    $collector = User::factory()->create(['wish_new_cards' => 3, 'wish_new_leaders_bases' => 1]);
+    $other = User::factory()->create();
+    $unit = ['data' => ['attributes' => ['name' => 'Unità']]];
+    fakeSwuHttp(
+        ['admin.starwarsunlimited.com/api/card-list*' => Http::response([
+            'data' => [fakeCardEntry(), fakeCardEntry(['attributes' => ['cardUid' => '9999999999', 'cardNumber' => 6, 'type' => $unit]])],
+            'meta' => ['pagination' => ['pageCount' => 1]],
+        ])],
+        [fakeVariantEntry('8888888888', 260, '9999999999', 'Hyperspace', '02')],
+    );
+    Mail::fake();
+
+    (new ImportCardsFromSwuApiJob)->handle(app(TelegramService::class), app(CardImageDownloader::class));
+    // nel test la coda è sincrona: la fase varianti e la chiusura dello scan sono già avvenute
+
+    $byType = $collector->wishlistCards()->with('card')->get()->mapWithKeys(fn ($wish) => [$wish->card->type => $wish->quantity]);
+    expect($byType->all())->toEqual(['Leader' => 1, 'Unità' => 3])
+        ->and(Card::count())->toBe(3)
+        ->and($other->wishlistCards()->count())->toBe(0);
+});
+
+it('uno scan ripreso conta come nuove anche le carte salvate dallo scan interrotto', function () {
+    $collector = User::factory()->create(['wish_new_cards' => 3, 'wish_new_leaders_bases' => 1]);
+    // lo scan interrotto era partito un'ora fa e aveva già salvato questa carta
+    Cache::forever(ImportCardsFromSwuApiJob::UNFINISHED_KEY, now()->subHour()->toIso8601String());
+    $saved = makeCard();
+    $saved->forceFill(['created_at' => now()->subMinutes(30)])->save();
+    fakeSwuHttp(['admin.starwarsunlimited.com/api/card-list*' => Http::response([
+        'data' => [fakeCardEntry()],
+        'meta' => ['pagination' => ['pageCount' => 1]],
+    ])]);
+    Mail::fake();
+
+    (new ImportCardsFromSwuApiJob)->handle(app(TelegramService::class), app(CardImageDownloader::class));
+
+    expect($collector->wishlistCards()->where('card_id', $saved->id)->value('quantity'))->toEqual(3)
+        ->and(Cache::has(ImportCardsFromSwuApiJob::UNFINISHED_KEY))->toBeFalse();
+});

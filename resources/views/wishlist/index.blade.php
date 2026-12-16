@@ -7,9 +7,39 @@
         <x-flash-message />
 
         <p class="text-sm text-gray-600 dark:text-gray-300">
-            Quando una carta entra nella tua collezione, in qualunque versione, esce da questa lista.
+            Quando compri una carta, in qualunque versione, il desiderio scende di una copia.
             Aggiungi le carte dalla loro scheda.
         </p>
+
+        {{-- Completa la collezione fino a N copie (piano 37) --}}
+        <form method="POST" action="{{ route('wishlist.fill') }}"
+            onsubmit="return confirm('I desideri verranno aggiunti o aumentati, mai abbassati. Continuare?')"
+            class="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
+            @csrf
+            <h3 class="font-semibold text-gray-800 dark:text-gray-100">Completa la collezione</h3>
+            <p class="mt-1 text-sm text-gray-600 dark:text-gray-300">
+                Per ogni carta desideri quello che ti manca per arrivare a queste copie, contando tutte le versioni.
+                Con 0 quel tipo di carta non cambia.
+            </p>
+            <p class="mt-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-200">
+                Questa operazione non toglie e non abbassa mai i desideri: può solo aggiungerne o aumentarli.
+            </p>
+            <div class="mt-3 flex flex-wrap items-end gap-4">
+                <label class="text-sm text-gray-700 dark:text-gray-200">
+                    Carte del mazzo
+                    <input type="number" name="copie" min="0" max="99" required value="{{ old('copie', 3) }}"
+                        class="mt-1 block w-24 rounded-md border-gray-300 text-sm text-gray-800 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100">
+                </label>
+                <label class="text-sm text-gray-700 dark:text-gray-200">
+                    Leader e basi
+                    <input type="number" name="copie_leader_basi" min="0" max="99" required value="{{ old('copie_leader_basi', 1) }}"
+                        class="mt-1 block w-24 rounded-md border-gray-300 text-sm text-gray-800 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100">
+                </label>
+                <x-primary-button>Completa</x-primary-button>
+            </div>
+            <x-input-error :messages="$errors->get('copie')" class="mt-2" />
+            <x-input-error :messages="$errors->get('copie_leader_basi')" class="mt-2" />
+        </form>
 
         {{-- Lista da copiare o scaricare, nello stesso formato di quella delle mancanti --}}
         <div class="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800"
@@ -68,9 +98,13 @@
                     </x-card>
                 </div>
             @endforeach
-            @if ($cards->isEmpty())
+            @if ($cards->total() === 0)
                 <p class="col-span-full text-center text-gray-800 dark:text-gray-200">Non hai ancora desiderato nessuna carta.</p>
             @endif
+        </div>
+
+        <div>
+            {{ $cards->links() }}
         </div>
     </div>
 

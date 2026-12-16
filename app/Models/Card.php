@@ -9,6 +9,18 @@ use Illuminate\Database\Eloquent\Model;
 class Card extends Model
 {
     /**
+     * Card types that can be part of a deck (tokens are excluded)
+     * Tipi di carta che possono stare in un mazzo (i segnalini sono esclusi)
+     */
+    public const DECK_TYPES = ['Base', 'Evento', 'Leader', 'Miglioria', 'Unità'];
+
+    /**
+     * Types a deck uses a single copy of: they have their own quantity in the wishlist settings
+     * Tipi di cui un mazzo usa una sola carta: nelle impostazioni dei desideri hanno una quantità a parte
+     */
+    public const LEADER_BASE_TYPES = ['Leader', 'Base'];
+
+    /**
      * The table associated with the model.
      *
      * @var string

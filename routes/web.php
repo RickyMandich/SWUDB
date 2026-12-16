@@ -25,6 +25,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+    Route::patch('/profile/wishlist', [ProfileController::class, 'updateWishlist'])->name('profile.wishlist');
 });
 
 require __DIR__.'/auth.php';
@@ -130,6 +131,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/collezione/set', [CollectionController::class, 'sets'])->name('collection.sets');
     Route::get('/desideri', [WishlistController::class, 'index'])->name('wishlist.index');
     Route::patch('/desideri', [WishlistController::class, 'adjust'])->name('wishlist.adjust');
+    Route::post('/desideri/mazzo', [WishlistController::class, 'fromDeck'])->name('wishlist.from-deck');
+    Route::post('/desideri/completa', [WishlistController::class, 'fill'])->name('wishlist.fill');
     Route::post('/prestiti', [CardLoanController::class, 'store'])->name('loans.store');
     Route::delete('/prestiti/{loan}', [CardLoanController::class, 'destroy'])->name('loans.destroy');
     Route::get('/mazzo/{username}/{deckname}/delta/{version?}', [DeckController::class, 'gap'])

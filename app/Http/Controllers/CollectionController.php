@@ -38,8 +38,13 @@ class CollectionController extends Controller
             ->with(['collectionCards' => $ownedBy])
             ->paginate(24)->withQueryString();
 
+        // copie desiderate delle carte in pagina: il desiderio è della carta originale, le varianti mostrano lo stesso numero
+        $baseIds = $cards->getCollection()->map(fn (Card $card) => $card->original_card_id ?? $card->id)->unique()->values();
+        $wishes = $request->user()->wishlistCards()->whereIn('card_id', $baseIds)->pluck('quantity', 'card_id');
+
         return view('collection.index', [
             'cards' => $cards,
+            'wishes' => $wishes,
             'filters' => $request->all(),
             'stato' => $stato,
             'states' => self::STATES,
@@ -72,16 +77,36 @@ class CollectionController extends Controller
         ]);
 
         $key = ['user_id' => $request->user()->id, 'card_id' => $validated['card_id']];
+        $quantity = (int) $validated['quantity'];
+        $card = Card::findOrFail($validated['card_id']);
 
-        $wishlistRemoved = false;
-        if ((int) $validated['quantity'] === 0) {
-            CollectionCard::where($key)->delete(); // niente righe a zero: la somma per card_id resta corretta senza filtrarle ovunque; i desideri non si toccano
-        } else {
-            CollectionCard::updateOrCreate($key, ['quantity' => $validated['quantity']]);
-            $wishlistRemoved = WishlistCard::forgetFor($request->user(), Card::findOrFail($validated['card_id'])); // una carta in collezione esce dai desideri
-        }
+        $wishLeft = DB::transaction(function () use ($key, $quantity, $request, $card) {
+            $previous = (int) CollectionCard::where($key)->lockForUpdate()->value('quantity');
 
-        return response()->json(['status' => 'ok', 'wishlist_removed' => $wishlistRemoved]);
+            if ($quantity === 0) {
+                CollectionCard::where($key)->delete(); // niente righe a zero: la somma per card_id resta corretta senza filtrarle ovunque
+            } else {
+                CollectionCard::updateOrCreate($key, ['quantity' => $quantity]);
+            }
+
+            // solo le copie in più abbassano il desiderio; abbassare la collezione non lo tocca
+            return $quantity > $previous
+                ? WishlistCard::consume($request->user(), $card, $quantity - $previous)
+                : null;
+        });
+
+        return response()->json(['status' => 'ok'] + $this->wishPayload($wishLeft));
+    }
+
+    /**
+     * Wishlist part of the JSON answer: `wishlist_quantity` is null when the wishes were not touched
+     * Parte della risposta JSON sui desideri: `wishlist_quantity` è null quando i desideri non sono stati toccati
+     *
+     * @return array{wishlist_removed: bool, wishlist_quantity: int|null}
+     */
+    private function wishPayload(?int $left): array
+    {
+        return ['wishlist_removed' => $left === 0, 'wishlist_quantity' => $left];
     }
 
     /**
@@ -100,16 +125,17 @@ class CollectionController extends Controller
 
         $card = Card::findOrFail($validated['card_id']);
 
-        [$total, $wishlistRemoved] = DB::transaction(function () use ($key, $quantity, $request, $card) {
+        [$total, $wishLeft] = DB::transaction(function () use ($key, $quantity, $request, $card) {
             $row = CollectionCard::where($key)->lockForUpdate()->first();
-            $total = min(65535, ($row?->quantity ?? 0) + $quantity); // la colonna è unsignedSmallInteger
+            $previous = (int) ($row?->quantity ?? 0);
+            $total = min(65535, $previous + $quantity); // la colonna è unsignedSmallInteger
 
             CollectionCard::updateOrCreate($key, ['quantity' => $total]);
 
-            // qualunque versione entri in collezione toglie tutta la riga dei desideri della carta originale
-            return [$total, WishlistCard::forgetFor($request->user(), $card)];
+            // qualunque versione entri in collezione abbassa il desiderio della carta originale delle copie davvero aggiunte
+            return [$total, $total > $previous ? WishlistCard::consume($request->user(), $card, $total - $previous) : null];
         });
 
-        return response()->json(['status' => 'ok', 'card_id' => $validated['card_id'], 'quantity' => $total, 'wishlist_removed' => $wishlistRemoved]);
+        return response()->json(['status' => 'ok', 'card_id' => $validated['card_id'], 'quantity' => $total] + $this->wishPayload($wishLeft));
     }
 }

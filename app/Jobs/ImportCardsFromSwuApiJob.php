@@ -12,6 +12,7 @@ use App\Models\SystemError;
 use App\Models\User;
 use App\Services\CardImageDownloader;
 use App\Services\TelegramService;
+use App\Services\WishlistFiller;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Queue\Queueable;
@@ -47,6 +48,9 @@ class ImportCardsFromSwuApiJob implements ShouldQueue
 
     /** Il lock scade da solo se uno scan muore senza liberarlo. */
     public const LOCK_SECONDS = 10800;
+
+    /** Avvio del primo scan non ancora concluso: resta finché uno scan arriva in fondo. */
+    public const UNFINISHED_KEY = 'cards-import:unfinished-since';
 
     public const EMAIL_CARDS_LIMIT = 100;
 
@@ -94,13 +98,15 @@ class ImportCardsFromSwuApiJob implements ShouldQueue
         if ($state === null) {
             $progress = $this->startsRun ? $telegram->sendMessage($chatId, 'Scan avviato...') : null;
             $state = [
-                'started_at' => now()->startOfSecond()->toIso8601String(),
+                // uno scan ripreso dopo un'interruzione riparte dalla data di quello interrotto,
+                // così le carte già salvate allora contano ancora come nuove (desideri ed email)
+                'started_at' => Cache::rememberForever(self::UNFINISHED_KEY, fn () => now()->startOfSecond()->toIso8601String()),
                 'message_id' => $progress?->messageId,
                 'processed' => 0,
             ];
             Cache::put($this->stateKey(), $state, now()->addDay());
             if (! $this->startsRun) {
-                Log::warning("Scan {$this->runId}: stato perso (cache svuotata?), le carte nuove delle pagine precedenti non saranno contate");
+                Log::warning("Scan {$this->runId}: stato perso (cache svuotata?), si riparte dall'avvio del primo scan non concluso, se noto");
             }
         }
 
@@ -382,6 +388,9 @@ class ImportCardsFromSwuApiJob implements ShouldQueue
         $newCount = Card::where('created_at', '>=', $since)->count();
         $errorCount = $this->runErrors($since)->count();
 
+        // le carte nuove entrano nei desideri di chi l'ha chiesto (prima delle mail, così il link dalla mail trova la lista aggiornata)
+        app(WishlistFiller::class)->addNewCards($since);
+
         $this->sendNotifications($since, $newCount, $errorCount);
 
         // si cancella il messaggio di avanzamento così il messaggio finale arriva come notifica
@@ -391,6 +400,7 @@ class ImportCardsFromSwuApiJob implements ShouldQueue
         Log::info("Scan {$this->runId}: {$summary}");
 
         Cache::forget($this->stateKey());
+        Cache::forget(self::UNFINISHED_KEY);
         $this->releaseLock();
     }
 

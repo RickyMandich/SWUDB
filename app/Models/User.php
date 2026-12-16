@@ -26,6 +26,8 @@ class User extends Authenticatable implements MustVerifyEmail
         'name',
         'email',
         'password',
+        'wish_new_cards',
+        'wish_new_leaders_bases',
     ];
 
     /**
@@ -48,6 +50,8 @@ class User extends Authenticatable implements MustVerifyEmail
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'wish_new_cards' => 'integer',
+            'wish_new_leaders_bases' => 'integer',
         ];
     }
 

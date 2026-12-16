@@ -107,6 +107,10 @@
                 @endforeach
             </dl>
 
+            @if (count($exportRows) > 0)
+                @include('decks.partials.wishlist-modal')
+            @endif
+
             {{-- Lista da copiare o scaricare: le mancanti del tutto e quelle impegnate altrove contano come mancanti, anche se c'è una proxy (una casella le esclude); i prestiti si aggiungono con la casella --}}
             <div class="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800"
                 x-data="gapExport({{ \Illuminate\Support\Js::from($exportRows) }}, {{ \Illuminate\Support\Js::from($rarities) }}, {{ \Illuminate\Support\Js::from($exportName) }})">

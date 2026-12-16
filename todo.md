@@ -526,33 +526,40 @@
 - [x] `deploy-unlimiteddb.yml` e `test.yml` hanno `paths-ignore: '**.md'`: un push di soli file `.md` non avvia test, build e deploy; README aggiornato
 - [ ] Da verificare su GitHub: un push di soli `.md` non avvia nulla, un push con anche altri file parte come prima
 
-## Piani scritti il 2026-12-16, da eseguire in quest'ordine
+## Piani scritti il 2026-12-16, eseguiti (branch `new-wishlist`, da unire in `new`)
 
-### 34 — Basi della lista desideri (`implementationPlan-34-basiWishlist.md`)
-- [ ] 34.1 Comprando una copia il desiderio scende di quanto si è aggiunto (non sparisce più tutta la riga)
-- [ ] 34.2 Pagina `/desideri` a pagine da 24; "copia/scarica lista" continua a comprendere tutto
-- [ ] 34.3 Test e README
+### 34 — Basi della lista desideri (`implementationPlan-V-34-basiWishlist.md`)
+- [x] 34.1 Comprando una copia il desiderio scende di quanto si è aggiunto (non sparisce più tutta la riga)
+- [x] 34.2 Pagina `/desideri` a pagine da 24; "copia/scarica lista" continua a comprendere tutto
+- [x] 34.3 Test e README
 
-### 35 — Desideri dalla collezione (`implementationPlan-35-wishlistDaCollezione.md`)
-- [ ] 35.1 In `/collezione` ogni carta mostra le copie desiderate con `−` e `+` (il desiderio vale per la carta, qualunque versione)
-- [ ] 35.2 Test e README
+### 35 — Desideri dalla collezione (`implementationPlan-V-35-wishlistDaCollezione.md`)
+- [x] 35.1 In `/collezione` ogni carta mostra le copie desiderate con `−` e `+` (il desiderio vale per la carta, qualunque versione)
+- [x] 35.2 Test e README
 
-### 36 — Mancanti di un mazzo nei desideri (`implementationPlan-36-wishlistDaMazzo.md`)
-- [ ] 36.1 Pulsante nella pagina delle carte mancanti che apre un riquadro (modale) con l'elenco delle carte e delle copie che verranno aggiunte
-- [ ] 36.2 In cima tre caselle: proxy (accesa), prestate (accesa), in altri mazzi (spenta)
-- [ ] 36.3 Premendolo due volte le quantità non raddoppiano
-- [ ] 36.4 Test e README
+### 36 — Mancanti di un mazzo nei desideri (`implementationPlan-V-36-wishlistDaMazzo.md`)
+- [x] 36.1 Pulsante nella pagina delle carte mancanti che apre un riquadro (modale) con l'elenco delle carte e delle copie che verranno aggiunte
+- [x] 36.2 In cima tre caselle: proxy (accesa), prestate (accesa), in altri mazzi (spenta)
+- [x] 36.3 Premendolo due volte le quantità non raddoppiano
+- [x] 36.4 Test e README
 
-### 37 — Completa la collezione fino a N copie (`implementationPlan-37-completaCollezione.md`)
-- [ ] 37.1 Pulsante in `/desideri` con due numeri (carte del mazzo; leader e basi), di default 3
-- [ ] 37.2 Per ogni carta: possedute + desiderate = N, oppure possedute ≥ N e desiderate = 0
-- [ ] 37.3 Test e README
+### 37 — Completa la collezione fino a N copie (`implementationPlan-V-37-completaCollezione.md`)
+- [x] 37.1 Pulsante in `/desideri` con due numeri (carte del mazzo, di default 3; leader e basi, di default 1)
+- [x] 37.2 Per ogni carta il desiderio sale finché possedute + desiderate = N; non viene mai abbassato né tolto (con avviso nella pagina)
+- [x] 37.3 Test e README
 
-### 38 — Carte nuove nei desideri (`implementationPlan-38-carteNuoveInWishlist.md`)
-- [ ] 38.1 Nel profilo due numeri (carte del mazzo; leader e basi): quante copie desiderare di ogni carta nuova, 0 = nessuna
-- [ ] 38.2 Nella registrazione "Opzioni avanzate": aggiungi le carte che esistono già / aggiungi le carte che usciranno (indipendenti)
-- [ ] 38.3 L'import a fine scansione aggiunge le carte nuove
-- [ ] 38.4 Test e README
+### 38 — Carte nuove nei desideri (`implementationPlan-V-38-carteNuoveInWishlist.md`)
+- [x] 38.1 Nel profilo due numeri (carte del mazzo; leader e basi): quante copie desiderare di ogni carta nuova, 0 = nessuna
+- [x] 38.2 Nella registrazione "Opzioni avanzate": aggiungi le carte che esistono già / aggiungi le carte che usciranno (indipendenti)
+- [x] 38.3 L'import a fine scansione aggiunge le carte nuove
+- [x] 38.4 Test e README
+- [x] 38.5 Uno scan ripreso dopo un'interruzione non perde le carte salvate prima (desideri ed email)
+
+### Da controllare a mano
+- [ ] Riquadro "carte mancanti → desideri" su telefono e in tema scuro
+- [ ] Pulsanti `−`/`+` dei desideri in `/collezione`
+- [ ] "Completa la collezione" con il catalogo intero sulla VM
+- [ ] La migration `2026_12_17_100000_add_wishlist_settings_to_users_table` passa in produzione
 
 ## Backlog (non pianificato in dettaglio)
 - Condivisione social dei mazzi

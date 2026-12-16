@@ -38,6 +38,20 @@ class ProfileController extends Controller
     }
 
     /**
+     * Copies of every new card to add to the wishlist
+     * Copie di ogni carta nuova da aggiungere alla lista desideri
+     */
+    public function updateWishlist(Request $request): RedirectResponse
+    {
+        $request->user()->update($request->validate([
+            'wish_new_cards' => ['required', 'integer', 'between:0,99'],
+            'wish_new_leaders_bases' => ['required', 'integer', 'between:0,99'],
+        ]));
+
+        return Redirect::route('profile.edit')->with('status', 'wishlist-settings-updated');
+    }
+
+    /**
      * Delete the user's account.
      */
     public function destroy(Request $request): RedirectResponse

@@ -83,3 +83,15 @@ test('correct password must be provided to delete account', function () {
 
     $this->assertNotNull($user->fresh());
 });
+
+test('the wishlist settings for new cards can be saved and are validated', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)->patch('/profile/wishlist', ['wish_new_cards' => 3, 'wish_new_leaders_bases' => 1])
+        ->assertSessionHasNoErrors()->assertRedirect('/profile');
+    expect($user->refresh()->only('wish_new_cards', 'wish_new_leaders_bases'))->toEqual(['wish_new_cards' => 3, 'wish_new_leaders_bases' => 1]);
+
+    $this->patch('/profile/wishlist', ['wish_new_cards' => 100, 'wish_new_leaders_bases' => -1])
+        ->assertSessionHasErrors(['wish_new_cards', 'wish_new_leaders_bases']);
+    $this->get('/profile')->assertOk()->assertSee('Carte nuove nella lista desideri');
+});

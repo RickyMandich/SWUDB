@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\CollectionCard;
 use App\Models\User;
 use App\Models\WishlistCard;
 
@@ -127,4 +128,65 @@ test('the card page offers the wishlist button and shows the wished quantity', f
 test('the navigation links to the wishlist only for logged users', function () {
     $this->get(route('cards.index'))->assertOk()->assertDontSee(route('wishlist.index'));
     $this->actingAs(User::factory()->create())->get(route('cards.index'))->assertOk()->assertSee(route('wishlist.index'));
+});
+
+test('the page is split by 24 but the list to copy has every wish', function () {
+    $user = User::factory()->create();
+    foreach (range(1, 30) as $i) {
+        WishlistCard::create(['user_id' => $user->id, 'card_id' => makeCard()->id, 'quantity' => 1]);
+    }
+
+    $first = $this->actingAs($user)->get(route('wishlist.index'))->assertOk();
+    expect($first->viewData('cards')->count())->toBe(24)
+        ->and($first->viewData('exportRows'))->toHaveCount(30);
+
+    expect($this->get(route('wishlist.index', ['page' => 2]))->assertOk()->viewData('cards')->count())->toBe(6);
+    $this->get(route('wishlist.index', ['page' => 9]))->assertRedirect(route('wishlist.index', ['page' => 2]));
+});
+
+// ---------------------------------------------------------------- piano 36: dalle carte mancanti di un mazzo
+
+function wishFromDeck(int $deckId, array $choices = [])
+{
+    return test()->postJson(route('wishlist.from-deck'), $choices + ['deck_id' => $deckId, 'include_proxy' => true, 'include_reserved' => false, 'include_loaned' => true]);
+}
+
+test('the missing cards of a deck go to the wishlist once, using the collection of the viewer', function () {
+    [$owner, $viewer] = User::factory()->count(2)->create();
+    $card = makeCard();
+    $deck = makeDeck($owner, [[$card, 3]]);
+    CollectionCard::create(['user_id' => $viewer->id, 'card_id' => $card->id, 'quantity' => 1]);
+    CollectionCard::create(['user_id' => $owner->id, 'card_id' => $card->id, 'quantity' => 3]);
+
+    $this->actingAs($viewer);
+    wishFromDeck($deck->id)->assertOk()->assertJson(['changed' => 1]);
+    wishFromDeck($deck->id)->assertOk()->assertJson(['changed' => 0]);
+
+    expect(WishlistCard::sole()->only('user_id', 'quantity'))->toEqual(['user_id' => $viewer->id, 'quantity' => 2]);
+    $this->get(route('decks.gap', [$owner->name, $deck->name]))->assertOk()->assertSee('Aggiungi ai desideri');
+});
+
+test('guests and private decks of others are refused', function () {
+    $owner = User::factory()->create();
+    $deck = makeDeck($owner, [[makeCard(), 1]], ['is_public' => false]);
+
+    wishFromDeck($deck->id)->assertUnauthorized();
+    $this->actingAs(User::factory()->create());
+    wishFromDeck($deck->id)->assertForbidden();
+    expect(WishlistCard::count())->toBe(0);
+});
+
+// ---------------------------------------------------------------- piano 37: completa la collezione
+
+test('the fill form completes the wishlist and validates the numbers', function () {
+    $card = makeCard();
+
+    $this->post(route('wishlist.fill'), ['copie' => 3, 'copie_leader_basi' => 3])->assertRedirect(route('login'));
+
+    $this->actingAs($user = User::factory()->create());
+    $this->post(route('wishlist.fill'), ['copie' => 100, 'copie_leader_basi' => -1])->assertSessionHasErrors(['copie', 'copie_leader_basi']);
+    $this->post(route('wishlist.fill'), ['copie' => 3, 'copie_leader_basi' => 1])->assertRedirect(route('wishlist.index'));
+
+    expect($user->wishlistCards()->sole()->only('card_id', 'quantity'))->toEqual(['card_id' => $card->id, 'quantity' => 3]);
+    $this->get(route('wishlist.index'))->assertOk()->assertSee('Completa la collezione');
 });

@@ -26,12 +26,6 @@ use Illuminate\View\View;
 class DeckController extends Controller
 {
     /**
-     * Card types that can be part of a deck (tokens are excluded)
-     * Tipi di carta che possono stare in un mazzo (i segnalini sono esclusi)
-     */
-    protected const DECK_CARD_TYPES = ['Base', 'Evento', 'Leader', 'Miglioria', 'Unità'];
-
-    /**
      * Risolve il mazzo dall'utente e dal nome mazzo: l'ultima versione, oppure quella indicata da $version
      */
     protected function resolveDeck(string $username, string $deckname, ?int $version = null): Deck
@@ -406,7 +400,7 @@ class DeckController extends Controller
         $deck->load(['cards.aspects', 'cards.traits', 'leaders', 'baseCard', 'user']);
 
         $options = $search->filterOptions();
-        $options['types'] = collect(self::DECK_CARD_TYPES); // niente segnalini tra i badge del filtro
+        $options['types'] = collect(Card::DECK_TYPES); // niente segnalini tra i badge del filtro
         $stats = $this->getDeckStatisticsData($deck);
 
         return view('decks.edit', ['deck' => $deck] + $options + $stats);
@@ -556,7 +550,7 @@ class DeckController extends Controller
         $validated = $request->validate([
             'nome' => ['nullable', 'string', 'max:100'],
             'tipi' => ['nullable', 'array'],
-            'tipi.*' => ['string', Rule::in(self::DECK_CARD_TYPES)],
+            'tipi.*' => ['string', Rule::in(Card::DECK_TYPES)],
             'testo' => ['nullable', 'string', 'max:100'],
             'rarita' => ['nullable', 'array'],
             'rarita.*' => ['string', Rule::in(CardSearch::RARITIES)],
@@ -566,7 +560,7 @@ class DeckController extends Controller
         ]);
 
         $filters = $request->only(CardSearch::FILTER_KEYS);
-        $filters['tipi'] = ($validated['tipi'] ?? []) ?: self::DECK_CARD_TYPES; // senza tipo scelto: tutti i tipi da mazzo, mai i segnalini
+        $filters['tipi'] = ($validated['tipi'] ?? []) ?: Card::DECK_TYPES; // senza tipo scelto: tutti i tipi da mazzo, mai i segnalini
 
         $cards = $search->apply(Card::with('aspects'), $filters)->paginate(30); // il numero di pagina lo legge da solo da ?page=
 
@@ -706,6 +700,7 @@ class DeckController extends Controller
         $maxNumbers = DB::table('cards')->whereNull('original_card_id')->whereIn('expansion', $exportCards->pluck('expansion')->unique()->values())
             ->selectRaw('expansion, MAX(number) as max_number')->groupBy('expansion')->pluck('max_number', 'expansion');
         $exportRows = $exportCards->map(fn (Card $card) => [
+            'id' => $card->id,
             'expansion' => $card->expansion,
             'order' => (int) $card->number,
             'number' => str_pad((string) $card->number, strlen((string) ($maxNumbers[$card->expansion] ?? $card->number)), '0', STR_PAD_LEFT),
@@ -713,12 +708,16 @@ class DeckController extends Controller
             'title' => $card->title,
             'rarity' => $card->rarity,
             'missing' => ($gap['missing'][$card->id] ?? 0) + ($gap['reservedElsewhere'][$card->id] ?? 0),
+            'reserved' => $gap['reservedElsewhere'][$card->id] ?? 0, // già compresa in `missing`
             'proxy' => $gap['proxy'][$card->id] ?? 0,
             'loaned' => $gap['loaned'][$card->id] ?? 0,
         ])->sort(fn ($a, $b) => [$a['expansion'], $a['order']] <=> [$b['expansion'], $b['order']])->values()->all();
         $rarities = collect(['Comune', 'Non Comune', 'Rara', 'Leggendaria', 'Speciale'])
             ->filter(fn ($rarity) => collect($exportRows)->contains('rarity', $rarity))->values()->all();
 
-        return view('decks.gap', compact('deck', 'mode', 'quantities', 'cards', 'summary', 'variants', 'loanLines', 'lenderNames', 'breakdown', 'otherDecks', 'exportRows', 'rarities'));
+        // copie già desiderate, mostrate nel riquadro "Aggiungi ai desideri"
+        $wishes = $user->wishlistCards()->whereIn('card_id', $exportIds)->pluck('quantity', 'card_id');
+
+        return view('decks.gap', compact('wishes', 'deck', 'mode', 'quantities', 'cards', 'summary', 'variants', 'loanLines', 'lenderNames', 'breakdown', 'otherDecks', 'exportRows', 'rarities'));
     }
 }
