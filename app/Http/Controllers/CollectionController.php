@@ -6,6 +6,7 @@ use App\Models\Card;
 use App\Models\WishlistCard;
 use App\Models\CollectionCard;
 use App\Services\CardSearch;
+use App\Services\SetCompletion;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -13,18 +14,54 @@ use Illuminate\View\View;
 
 class CollectionController extends Controller
 {
+    /**
+     * Possible values of the `stato` parameter: every card, the ones the user owns, the ones the user misses
+     * Valori possibili del parametro `stato`: tutte le carte, quelle possedute, quelle mancanti
+     */
+    public const STATES = ['tutte' => 'Tutte', 'possedute' => 'Possedute', 'mancanti' => 'Mancanti'];
+
     public function index(Request $request, CardSearch $search): View
     {
+        $userId = $request->user()->id;
+        $stato = array_key_exists((string) $request->query('stato'), self::STATES) ? $request->query('stato') : 'tutte';
+
+        // con "possedute" o "mancanti" si mostrano solo gli originali: posseduta = una riga di collezione dell'utente per sé o per una sua variante
+        $ownedBy = fn ($q) => $q->where('user_id', $userId);
+
         // stessi filtri e stesse opzioni di /carte (CardController::index): il form <x-cards-filter> li vuole tutti
         $cards = $search
-            ->apply(Card::query()->with(['aspects', 'traits']), $request->only(CardSearch::FILTER_KEYS), includeVariants: true)
-            ->with(['collectionCards' => fn ($q) => $q->where('user_id', $request->user()->id)])
+            ->apply(Card::query()->with(['aspects', 'traits']), $request->only(CardSearch::FILTER_KEYS), includeVariants: $stato === 'tutte')
+            ->when($stato === 'possedute', fn ($q) => $q->where(
+                fn ($q2) => $q2->whereHas('collectionCards', $ownedBy)->orWhereHas('variants.collectionCards', $ownedBy)
+            ))
+            ->when($stato === 'mancanti', fn ($q) => $q->whereDoesntHave('collectionCards', $ownedBy)->whereDoesntHave('variants.collectionCards', $ownedBy))
+            ->with(['collectionCards' => $ownedBy])
             ->paginate(24)->withQueryString();
 
         return view('collection.index', [
             'cards' => $cards,
             'filters' => $request->all(),
+            'stato' => $stato,
+            'states' => self::STATES,
         ] + $search->filterOptions());
+    }
+
+    /**
+     * Completion of each set: owned cards out of the existing ones, with a link to the missing ones
+     * Completamento di ogni set: carte possedute su quelle esistenti, con il collegamento alle mancanti
+     */
+    public function sets(Request $request, SetCompletion $completion): View
+    {
+        $sets = $completion->forUser($request->user());
+        $total = $sets->sum('total');
+        $owned = $sets->sum('owned');
+
+        return view('collection.sets', [
+            'sets' => $sets,
+            'total' => $total,
+            'owned' => $owned,
+            'percent' => $total > 0 ? $owned / $total * 100.0 : 0.0,
+        ]);
     }
 
     public function update(Request $request): JsonResponse

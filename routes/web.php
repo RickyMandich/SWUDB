@@ -127,6 +127,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::patch('/collezione', [CollectionController::class, 'update'])->name('collection.update');
     Route::post('/collezione/aggiungi', [CollectionController::class, 'add'])->name('collection.add');
     Route::patch('/proxy', [ProxyController::class, 'adjust'])->name('proxy.adjust');
+    Route::get('/collezione/set', [CollectionController::class, 'sets'])->name('collection.sets');
     Route::get('/desideri', [WishlistController::class, 'index'])->name('wishlist.index');
     Route::patch('/desideri', [WishlistController::class, 'adjust'])->name('wishlist.adjust');
     Route::post('/prestiti', [CardLoanController::class, 'store'])->name('loans.store');

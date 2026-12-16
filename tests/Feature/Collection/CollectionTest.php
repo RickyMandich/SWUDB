@@ -188,3 +188,96 @@ test('the wishes of other users stay when someone buys the card', function () {
 
     expect(WishlistCard::where('user_id', $bob->id)->count())->toBe(1);
 });
+
+// ---------------------------------------------------------------- piano 33: stato e completamento dei set
+
+/**
+ * Names of the cards shown by /collezione with the given query string
+ * Nomi delle carte mostrate da /collezione con la query indicata
+ */
+function collectionNames(User $user, array $query = []): array
+{
+    return test()->actingAs($user)->get(route('collection.index', $query))->assertOk()->viewData('cards')->pluck('name')->sort()->values()->all();
+}
+
+test('stato=possedute shows the originals owned, even through a variant, and no variants', function () {
+    $user = User::factory()->create();
+    $direct = makeCard(['name' => 'Diretta']);
+    $viaVariant = makeCard(['name' => 'Tramite variante']);
+    $variant = makeCard(['name' => 'Variante', 'original_card_id' => $viaVariant->id, 'variant_type' => 'Hyperspace']);
+    makeCard(['name' => 'Non posseduta']);
+    CollectionCard::create(['user_id' => $user->id, 'card_id' => $direct->id, 'quantity' => 1]);
+    CollectionCard::create(['user_id' => $user->id, 'card_id' => $variant->id, 'quantity' => 2]);
+
+    expect(collectionNames($user, ['stato' => 'possedute']))->toBe(['Diretta', 'Tramite variante']);
+});
+
+test('stato=mancanti is the opposite and also leaves the variants out', function () {
+    $user = User::factory()->create();
+    $direct = makeCard(['name' => 'Diretta']);
+    $viaVariant = makeCard(['name' => 'Tramite variante']);
+    $variant = makeCard(['name' => 'Variante', 'original_card_id' => $viaVariant->id, 'variant_type' => 'Hyperspace']);
+    makeCard(['name' => 'Non posseduta']);
+    CollectionCard::create(['user_id' => $user->id, 'card_id' => $direct->id, 'quantity' => 1]);
+    CollectionCard::create(['user_id' => $user->id, 'card_id' => $variant->id, 'quantity' => 2]);
+
+    expect(collectionNames($user, ['stato' => 'mancanti']))->toBe(['Non posseduta']);
+});
+
+test('without stato, or with an unknown one, every card is shown as before, variants included', function () {
+    $user = User::factory()->create();
+    $original = makeCard(['name' => 'Originale']);
+    makeCard(['name' => 'Variante', 'original_card_id' => $original->id, 'variant_type' => 'Hyperspace']);
+
+    expect(collectionNames($user))->toBe(['Originale', 'Variante'])
+        ->and(collectionNames($user, ['stato' => 'tutte']))->toBe(['Originale', 'Variante'])
+        ->and(collectionNames($user, ['stato' => 'inventato']))->toBe(['Originale', 'Variante']);
+});
+
+test('the other user owned cards do not count for stato', function () {
+    $alice = User::factory()->create();
+    $bob = User::factory()->create();
+    $card = makeCard(['name' => 'Di Bob']);
+    CollectionCard::create(['user_id' => $bob->id, 'card_id' => $card->id, 'quantity' => 1]);
+
+    expect(collectionNames($alice, ['stato' => 'mancanti']))->toBe(['Di Bob'])
+        ->and(collectionNames($alice, ['stato' => 'possedute']))->toBe([]);
+});
+
+test('stato combines with the other filters and is kept in the links', function () {
+    $user = User::factory()->create();
+    makeCard(['name' => 'Rara mancante', 'rarity' => 'Rara']);
+    makeCard(['name' => 'Comune mancante', 'rarity' => 'Comune']);
+
+    expect(collectionNames($user, ['stato' => 'mancanti', 'rarita' => ['Rara']]))->toBe(['Rara mancante']);
+    $this->actingAs($user)->get(route('collection.index', ['stato' => 'mancanti']))
+        ->assertSee('stato=possedute', false)
+        ->assertSee('Completamento dei set');
+});
+
+test('the sets page is refused to guests and shows the numbers', function () {
+    $this->get(route('collection.sets'))->assertRedirect(route('login'));
+
+    $user = User::factory()->create();
+    $a = makeCard(['expansion' => 'SOR']);
+    makeCard(['expansion' => 'SOR']);
+    CollectionCard::create(['user_id' => $user->id, 'card_id' => $a->id, 'quantity' => 1]);
+
+    $response = $this->actingAs($user)->get(route('collection.sets'))->assertOk();
+
+    expect($response->viewData('sets')->first())->toMatchArray(['set' => 'SOR', 'total' => 2, 'owned' => 1, 'missing' => 1])
+        ->and($response->viewData('total'))->toBe(2)
+        ->and($response->viewData('owned'))->toBe(1)
+        ->and($response->viewData('percent'))->toBe(50.0);
+    $response->assertSee('50,0%')->assertSee('Vedi le mancanti');
+});
+
+test('the missing link of a set opens the collection on the missing cards of that set', function () {
+    $user = User::factory()->create();
+    makeCard(['expansion' => 'SOR', 'name' => 'In SOR']);
+    makeCard(['expansion' => 'LAW', 'name' => 'In LAW']);
+
+    expect(collectionNames($user, ['espansioni' => ['SOR'], 'stato' => 'mancanti']))->toBe(['In SOR']);
+    $this->actingAs($user)->get(route('collection.sets'))
+        ->assertSee(route('collection.index', ['espansioni' => ['SOR'], 'stato' => 'mancanti']));
+});
