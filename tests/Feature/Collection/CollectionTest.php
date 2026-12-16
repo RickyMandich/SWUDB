@@ -285,3 +285,18 @@ test('the missing link of a set opens the collection on the missing cards of tha
     $this->actingAs($user)->get(route('collection.sets'))
         ->assertSee(route('collection.index', ['espansioni' => ['SOR'], 'stato' => 'mancanti']));
 });
+
+// ---------------------------------------------------------------- piano 35: desideri dalla collezione
+
+test('the collection shows the wished copies of the logged user, also on the variants', function () {
+    [$alice, $bob] = User::factory()->count(2)->create();
+    $original = makeCard();
+    makeCard(['original_card_id' => $original->id, 'variant_type' => 'Hyperspace']);
+    WishlistCard::create(['user_id' => $alice->id, 'card_id' => $original->id, 'quantity' => 2]);
+    WishlistCard::create(['user_id' => $bob->id, 'card_id' => $original->id, 'quantity' => 7]);
+
+    $response = $this->actingAs($alice)->get(route('collection.index'))->assertOk();
+
+    expect($response->viewData('wishes')->all())->toEqual([$original->id => 2]);
+    expect(substr_count($response->getContent(), 'data-wish-count="'.$original->id.'">2</strong>'))->toBe(2);
+});

@@ -2,7 +2,10 @@
     <x-slot name="header">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="text-xl font-semibold leading-tight text-gray-800 dark:text-gray-200">La mia collezione</h2>
-            <a href="{{ route('collection.sets') }}"><x-secondary-button type="button">Completamento dei set</x-secondary-button></a>
+            <div class="flex flex-wrap items-center gap-2">
+                <a href="{{ route('wishlist.index') }}"><x-secondary-button type="button">Lista desideri</x-secondary-button></a>
+                <a href="{{ route('collection.sets') }}"><x-secondary-button type="button">Completamento dei set</x-secondary-button></a>
+            </div>
         </div>
     </x-slot>
 
@@ -32,15 +35,23 @@
     <div class="mx-auto grid max-w-7xl grid-cols-1 gap-4 px-4 sm:grid-cols-2 lg:grid-cols-3">
         @foreach ($cards as $card)
             @php($owned = $card->collectionCards->first()?->quantity ?? 0)
+            @php($baseId = $card->original_card_id ?? $card->id)
             <div class="h-full">
                 <x-card :card="$card">
                     <div class="rounded-lg border border-gray-200 bg-white p-2 dark:border-gray-700 dark:bg-gray-800">
                         <label class="block text-center text-xs text-gray-500 dark:text-gray-400">
                             {{ $card->variant_type ?? 'Originale' }}: copie possedute
                             <input type="number" min="0" max="65535" value="{{ $owned }}" data-collection
-                                data-card="{{ $card->id }}"
+                                data-card="{{ $card->id }}" data-base="{{ $baseId }}"
                                 class="mt-1 w-full rounded border-gray-300 text-center text-sm text-gray-800 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100">
                         </label>
+                        <div class="mt-2 flex items-center justify-center gap-3 text-sm text-gray-800 dark:text-gray-100">
+                            <button type="button" data-wish data-card="{{ $baseId }}" data-delta="-1" aria-label="Togli un desiderio"
+                                class="rounded-md border border-gray-300 px-2 py-1 font-semibold hover:bg-gray-100 disabled:opacity-50 dark:border-gray-600 dark:hover:bg-gray-700">−</button>
+                            <span>Desiderate: <strong data-wish-count="{{ $baseId }}">{{ $wishes[$baseId] ?? 0 }}</strong></span>
+                            <button type="button" data-wish data-card="{{ $baseId }}" data-delta="1" aria-label="Desidera una copia in più"
+                                class="rounded-md border border-gray-300 px-2 py-1 font-semibold hover:bg-gray-100 disabled:opacity-50 dark:border-gray-600 dark:hover:bg-gray-700">+</button>
+                        </div>
                     </div>
                 </x-card>
             </div>
@@ -66,6 +77,36 @@
             input.classList.remove(...BORDER_DEFAULT, ...BORDER_WARNING, ...BORDER_ERROR);
             input.classList.add(...classes);
         };
+
+        // Il desiderio è della carta originale: si aggiorna il numero su tutte le sue versioni in pagina
+        const showWish = (cardId, quantity) => document.querySelectorAll('[data-wish-count]').forEach((element) => {
+            if (element.dataset.wishCount === cardId) element.textContent = quantity;
+        });
+
+        document.addEventListener('click', async (event) => {
+            const button = event.target.closest('button[data-wish]');
+            if (!button) return;
+            button.disabled = true;
+            try {
+                const response = await fetch("{{ route('wishlist.adjust') }}", {
+                    method: 'PATCH',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Accept: 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                    },
+                    body: JSON.stringify({
+                        card_id: button.dataset.card,
+                        delta: parseInt(button.dataset.delta, 10),
+                    }),
+                });
+                if (!response.ok) throw new Error(response.status);
+                showWish(button.dataset.card, (await response.json()).quantity);
+            } catch (e) {
+                alert('Salvataggio non riuscito, riprova.');
+            }
+            button.disabled = false;
+        });
 
         document.addEventListener('change', async (event) => {
             const input = event.target.closest('input[data-collection]');
@@ -95,6 +136,8 @@
                     }),
                 });
                 if (!response.ok) throw new Error(response.status);
+                const { wishlist_quantity: wished } = await response.json();
+                if (wished !== null) showWish(input.dataset.base, wished);
             } catch (e) {
                 // salvataggio non riuscito: il valore a schermo non è quello nel database
                 setBorder(input, BORDER_ERROR);

@@ -38,8 +38,13 @@ class CollectionController extends Controller
             ->with(['collectionCards' => $ownedBy])
             ->paginate(24)->withQueryString();
 
+        // copie desiderate delle carte in pagina: il desiderio è della carta originale, le varianti mostrano lo stesso numero
+        $baseIds = $cards->getCollection()->map(fn (Card $card) => $card->original_card_id ?? $card->id)->unique()->values();
+        $wishes = $request->user()->wishlistCards()->whereIn('card_id', $baseIds)->pluck('quantity', 'card_id');
+
         return view('collection.index', [
             'cards' => $cards,
+            'wishes' => $wishes,
             'filters' => $request->all(),
             'stato' => $stato,
             'states' => self::STATES,
