@@ -128,3 +128,17 @@ test('the navigation links to the wishlist only for logged users', function () {
     $this->get(route('cards.index'))->assertOk()->assertDontSee(route('wishlist.index'));
     $this->actingAs(User::factory()->create())->get(route('cards.index'))->assertOk()->assertSee(route('wishlist.index'));
 });
+
+test('the page is split by 24 but the list to copy has every wish', function () {
+    $user = User::factory()->create();
+    foreach (range(1, 30) as $i) {
+        WishlistCard::create(['user_id' => $user->id, 'card_id' => makeCard()->id, 'quantity' => 1]);
+    }
+
+    $first = $this->actingAs($user)->get(route('wishlist.index'))->assertOk();
+    expect($first->viewData('cards')->count())->toBe(24)
+        ->and($first->viewData('exportRows'))->toHaveCount(30);
+
+    expect($this->get(route('wishlist.index', ['page' => 2]))->assertOk()->viewData('cards')->count())->toBe(6);
+    $this->get(route('wishlist.index', ['page' => 9]))->assertRedirect(route('wishlist.index', ['page' => 2]));
+});

@@ -7,7 +7,7 @@
         <x-flash-message />
 
         <p class="text-sm text-gray-600 dark:text-gray-300">
-            Quando una carta entra nella tua collezione, in qualunque versione, esce da questa lista.
+            Quando compri una carta, in qualunque versione, il desiderio scende di una copia.
             Aggiungi le carte dalla loro scheda.
         </p>
 
@@ -68,9 +68,13 @@
                     </x-card>
                 </div>
             @endforeach
-            @if ($cards->isEmpty())
+            @if ($cards->total() === 0)
                 <p class="col-span-full text-center text-gray-800 dark:text-gray-200">Non hai ancora desiderato nessuna carta.</p>
             @endif
+        </div>
+
+        <div>
+            {{ $cards->links() }}
         </div>
     </div>
 
