@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Card;
 use App\Models\User;
 use App\Models\WishlistCard;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -123,5 +124,37 @@ class WishlistFiller
 
             return $wished;
         });
+    }
+
+    /**
+     * Adds the deck cards created since the given moment to the wishlist of the users who asked for it, with their quantities.
+     * A wish that already exists stays as it is, so running it again changes nothing.
+     *
+     * Aggiunge le carte da mazzo create dal momento indicato ai desideri di chi l'ha chiesto, con le sue quantità.
+     * Un desiderio già presente resta com'è, quindi rieseguirlo non cambia nulla.
+     */
+    public function addNewCards(Carbon $since): void
+    {
+        $cards = DB::table('cards')->where('created_at', '>=', $since)->whereNull('original_card_id')
+            ->whereIn('type', Card::DECK_TYPES)->get(['id', 'type']);
+        if ($cards->isEmpty()) {
+            return;
+        }
+
+        User::where(fn ($q) => $q->where('wish_new_cards', '>', 0)->orWhere('wish_new_leaders_bases', '>', 0))
+            ->chunkById(100, function ($users) use ($cards) {
+                foreach ($users as $user) {
+                    $cards->map(fn ($card) => [
+                        'user_id' => $user->id,
+                        'card_id' => $card->id,
+                        'quantity' => in_array($card->type, Card::LEADER_BASE_TYPES) ? $user->wish_new_leaders_bases : $user->wish_new_cards,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ])
+                        ->filter(fn (array $row) => $row['quantity'] > 0)
+                        ->chunk(500)
+                        ->each(fn ($rows) => DB::table('wishlist_cards')->insertOrIgnore($rows->values()->all()));
+                }
+            });
     }
 }

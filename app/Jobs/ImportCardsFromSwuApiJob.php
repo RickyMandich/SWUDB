@@ -12,6 +12,7 @@ use App\Models\SystemError;
 use App\Models\User;
 use App\Services\CardImageDownloader;
 use App\Services\TelegramService;
+use App\Services\WishlistFiller;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Queue\Queueable;
@@ -381,6 +382,9 @@ class ImportCardsFromSwuApiJob implements ShouldQueue
         $since = Carbon::parse($state['started_at']);
         $newCount = Card::where('created_at', '>=', $since)->count();
         $errorCount = $this->runErrors($since)->count();
+
+        // le carte nuove entrano nei desideri di chi l'ha chiesto (prima delle mail, così il link dalla mail trova la lista aggiornata)
+        app(WishlistFiller::class)->addNewCards($since);
 
         $this->sendNotifications($since, $newCount, $errorCount);
 
