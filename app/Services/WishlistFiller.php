@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Card;
 use App\Models\User;
 use App\Models\WishlistCard;
 use Illuminate\Support\Facades\DB;
@@ -71,6 +72,56 @@ class WishlistFiller
             }
 
             return $changed;
+        });
+    }
+
+    /**
+     * For every deck card: owned + wished = target, or (owned >= target and wished = 0). Wished quantities are rewritten, also downwards.
+     * Every version of a card counts as owned. A target of 0 leaves that kind of card untouched.
+     *
+     * Per ogni carta da mazzo: possedute + desiderate = obiettivo, oppure (possedute >= obiettivo e desiderate = 0). Le quantità desiderate vengono riscritte, anche al ribasso.
+     * Ogni versione di una carta conta come posseduta. Con obiettivo 0 quel tipo di carta non viene toccato.
+     *
+     * @return int cards wished after the fill / carte desiderate dopo il completamento
+     */
+    public function fill(User $user, int $copies, int $leaderBaseCopies): int
+    {
+        return DB::transaction(function () use ($user, $copies, $leaderBaseCopies) {
+            $owned = DB::table('collection_cards')
+                ->join('cards', 'cards.id', '=', 'collection_cards.card_id')
+                ->where('collection_cards.user_id', $user->id)
+                ->selectRaw('COALESCE(cards.original_card_id, cards.id) as base_id, SUM(collection_cards.quantity) as qty')
+                ->groupByRaw('COALESCE(cards.original_card_id, cards.id)')
+                ->pluck('qty', 'base_id');
+
+            $wished = 0;
+            // DB::table: senza modelli e senza l'ordinamento di default di CardBuilder, a blocchi per non riempire la memoria
+            DB::table('cards')->whereNull('original_card_id')->whereIn('type', Card::DECK_TYPES)
+                ->select('id', 'type')
+                ->chunkById(500, function ($cards) use ($user, $owned, $copies, $leaderBaseCopies, &$wished) {
+                    $upsert = [];
+                    $delete = [];
+
+                    foreach ($cards as $card) {
+                        $target = in_array($card->type, Card::LEADER_BASE_TYPES) ? $leaderBaseCopies : $copies;
+                        if ($target === 0) {
+                            continue;
+                        }
+
+                        $missing = max(0, $target - (int) ($owned[$card->id] ?? 0));
+                        if ($missing === 0) {
+                            $delete[] = $card->id;
+                        } else {
+                            $upsert[] = ['user_id' => $user->id, 'card_id' => $card->id, 'quantity' => $missing];
+                            $wished++;
+                        }
+                    }
+
+                    WishlistCard::where('user_id', $user->id)->whereIn('card_id', $delete)->delete();
+                    WishlistCard::upsert($upsert, ['user_id', 'card_id'], ['quantity']);
+                }, 'id');
+
+            return $wished;
         });
     }
 }

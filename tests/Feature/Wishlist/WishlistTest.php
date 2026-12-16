@@ -175,3 +175,18 @@ test('guests and private decks of others are refused', function () {
     wishFromDeck($deck->id)->assertForbidden();
     expect(WishlistCard::count())->toBe(0);
 });
+
+// ---------------------------------------------------------------- piano 37: completa la collezione
+
+test('the fill form completes the wishlist and validates the numbers', function () {
+    $card = makeCard();
+
+    $this->post(route('wishlist.fill'), ['copie' => 3, 'copie_leader_basi' => 3])->assertRedirect(route('login'));
+
+    $this->actingAs($user = User::factory()->create());
+    $this->post(route('wishlist.fill'), ['copie' => 100, 'copie_leader_basi' => -1])->assertSessionHasErrors(['copie', 'copie_leader_basi']);
+    $this->post(route('wishlist.fill'), ['copie' => 3, 'copie_leader_basi' => 1])->assertRedirect(route('wishlist.index'));
+
+    expect($user->wishlistCards()->sole()->only('card_id', 'quantity'))->toEqual(['card_id' => $card->id, 'quantity' => 3]);
+    $this->get(route('wishlist.index'))->assertOk()->assertSee('Completa la collezione');
+});

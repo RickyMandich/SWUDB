@@ -117,4 +117,22 @@ class WishlistController extends Controller
 
         return response()->json(['status' => 'ok', 'changed' => $filler->raise($request->user(), $quantities)]);
     }
+
+    /**
+     * Completes the collection up to N copies of every card: rewrites the wished quantities (see WishlistFiller::fill)
+     * Completa la collezione fino a N copie di ogni carta: riscrive le quantità desiderate (vedi WishlistFiller::fill)
+     */
+    public function fill(Request $request, WishlistFiller $filler): RedirectResponse
+    {
+        $validated = $request->validate([
+            'copie' => ['required', 'integer', 'between:0,99'],
+            'copie_leader_basi' => ['required', 'integer', 'between:0,99'],
+        ]);
+
+        $wished = $filler->fill($request->user(), (int) $validated['copie'], (int) $validated['copie_leader_basi']);
+
+        return redirect()->route('wishlist.index')
+            ->with('status', "Lista aggiornata: {$wished} carte desiderate per completare la collezione.")
+            ->with('status_level', 'success');
+    }
 }

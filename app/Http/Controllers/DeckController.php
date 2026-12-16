@@ -26,12 +26,6 @@ use Illuminate\View\View;
 class DeckController extends Controller
 {
     /**
-     * Card types that can be part of a deck (tokens are excluded)
-     * Tipi di carta che possono stare in un mazzo (i segnalini sono esclusi)
-     */
-    protected const DECK_CARD_TYPES = ['Base', 'Evento', 'Leader', 'Miglioria', 'Unità'];
-
-    /**
      * Risolve il mazzo dall'utente e dal nome mazzo: l'ultima versione, oppure quella indicata da $version
      */
     protected function resolveDeck(string $username, string $deckname, ?int $version = null): Deck
@@ -406,7 +400,7 @@ class DeckController extends Controller
         $deck->load(['cards.aspects', 'cards.traits', 'leaders', 'baseCard', 'user']);
 
         $options = $search->filterOptions();
-        $options['types'] = collect(self::DECK_CARD_TYPES); // niente segnalini tra i badge del filtro
+        $options['types'] = collect(Card::DECK_TYPES); // niente segnalini tra i badge del filtro
         $stats = $this->getDeckStatisticsData($deck);
 
         return view('decks.edit', ['deck' => $deck] + $options + $stats);
@@ -556,7 +550,7 @@ class DeckController extends Controller
         $validated = $request->validate([
             'nome' => ['nullable', 'string', 'max:100'],
             'tipi' => ['nullable', 'array'],
-            'tipi.*' => ['string', Rule::in(self::DECK_CARD_TYPES)],
+            'tipi.*' => ['string', Rule::in(Card::DECK_TYPES)],
             'testo' => ['nullable', 'string', 'max:100'],
             'rarita' => ['nullable', 'array'],
             'rarita.*' => ['string', Rule::in(CardSearch::RARITIES)],
@@ -566,7 +560,7 @@ class DeckController extends Controller
         ]);
 
         $filters = $request->only(CardSearch::FILTER_KEYS);
-        $filters['tipi'] = ($validated['tipi'] ?? []) ?: self::DECK_CARD_TYPES; // senza tipo scelto: tutti i tipi da mazzo, mai i segnalini
+        $filters['tipi'] = ($validated['tipi'] ?? []) ?: Card::DECK_TYPES; // senza tipo scelto: tutti i tipi da mazzo, mai i segnalini
 
         $cards = $search->apply(Card::with('aspects'), $filters)->paginate(30); // il numero di pagina lo legge da solo da ?page=
 

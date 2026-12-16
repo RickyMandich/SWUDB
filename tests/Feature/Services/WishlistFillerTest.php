@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\CollectionCard;
 use App\Models\User;
 use App\Models\WishlistCard;
 use App\Services\WishlistFiller;
@@ -36,4 +37,53 @@ test('raise never lowers and never sums', function () {
 
     expect($user->wishlistCards()->pluck('quantity', 'card_id')->all())
         ->toEqual([$low->id => 2, $high->id => 5, $new->id => 3]);
+});
+
+// ---------------------------------------------------------------- piano 37: completa la collezione
+
+/** card id => wished copies */
+function wishesOf(User $user): array
+{
+    return $user->wishlistCards()->pluck('quantity', 'card_id')->map(fn ($q) => (int) $q)->all();
+}
+
+test('fill makes owned plus wished equal to the target, or removes the wish', function () {
+    $user = User::factory()->create();
+    [$luke, $vader, $leia, $none] = [makeCard(), makeCard(), makeCard(), makeCard()];
+    $variant = makeCard(['original_card_id' => $vader->id, 'variant_type' => 'Hyperspace']);
+    CollectionCard::create(['user_id' => $user->id, 'card_id' => $luke->id, 'quantity' => 1]);
+    CollectionCard::create(['user_id' => $user->id, 'card_id' => $vader->id, 'quantity' => 1]);
+    CollectionCard::create(['user_id' => $user->id, 'card_id' => $variant->id, 'quantity' => 1]);
+    CollectionCard::create(['user_id' => $user->id, 'card_id' => $leia->id, 'quantity' => 4]);
+    WishlistCard::create(['user_id' => $user->id, 'card_id' => $luke->id, 'quantity' => 9]); // più alto: si abbassa
+    WishlistCard::create(['user_id' => $user->id, 'card_id' => $leia->id, 'quantity' => 2]); // già completa: si toglie
+
+    expect(app(WishlistFiller::class)->fill($user, 3, 3))->toBe(3)
+        ->and(wishesOf($user))->toEqual([$luke->id => 2, $vader->id => 1, $none->id => 3]);
+});
+
+test('fill skips tokens, uses the second number for leaders and bases, and 0 leaves them alone', function () {
+    $user = User::factory()->create();
+    $unit = makeCard();
+    $leader = makeCard(['type' => 'Leader']);
+    $base = makeCard(['type' => 'Base']);
+    makeCard(['type' => 'Segnalino Unità']);
+
+    app(WishlistFiller::class)->fill($user, 3, 1);
+    expect(wishesOf($user))->toEqual([$unit->id => 3, $leader->id => 1, $base->id => 1]);
+
+    app(WishlistFiller::class)->fill($user, 2, 0);
+    expect(wishesOf($user))->toEqual([$unit->id => 2, $leader->id => 1, $base->id => 1]);
+});
+
+test('fill handles more cards than one block and leaves the other users alone', function () {
+    [$alice, $bob] = User::factory()->count(2)->create();
+    foreach (range(1, 520) as $i) {
+        $card = makeCard();
+    }
+    WishlistCard::create(['user_id' => $bob->id, 'card_id' => $card->id, 'quantity' => 7]);
+
+    expect(app(WishlistFiller::class)->fill($alice, 3, 3))->toBe(520)
+        ->and($alice->wishlistCards()->count())->toBe(520)
+        ->and(wishesOf($bob))->toEqual([$card->id => 7]);
 });
