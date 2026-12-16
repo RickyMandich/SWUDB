@@ -461,18 +461,18 @@
 - [x] Il segno "assemblato" passa alla nuova versione; migrazione per i dati esistenti; le altre versioni non contano nelle carte mancanti
 - [x] Impostazioni del mazzo (nome, formato, pubblico/privato) ed eliminazione di tutte le versioni
 - [x] Test `DeckManagementTest`; suite in cloud: 311 passati, 1 saltato
-- [ ] Dopo il deploy: provare nel browser impostazioni, eliminazione (conferma) e le carte mancanti di un mazzo montato
+- [x] Dopo il deploy: provare nel browser impostazioni, eliminazione (conferma) e le carte mancanti di un mazzo montato
 
 ## Piani scritti il 2026-12-14/15, da eseguire in quest'ordine (il 28 prima di 29 e 31)
 - [x] 27 — Prima impressione ✅ (`implementationPlan-V-27-primaImpressione.md`, codice applicato il 2026-12-15; suite cloud 325 passati, 1 saltato). Restano 3 cose a mano, qui sotto
   - [x] 27.1 Catalogo come pagina iniziale (rotte, controller auth, navigazione, test adeguati; suite cloud verde)
   - [x] 27.2 Sito in italiano: `APP_LOCALE=it` in `.env-overrides`, `lang/it.json` (frasi del sito), `DeckFormat::label()`, `TranslationsTest`
-  - [ ] 27.2b DA FARE A MANO: `php artisan lang:add it` (copia da laravel-lang `lang/it/*.php` e le frasi del framework in `lang/it.json`), poi `composer test`: il test "translates the messages sent by the framework" fallisce finché non lo fai
+  - [x] 27.2b DA FARE A MANO: `php artisan lang:add it` (copia da laravel-lang `lang/it/*.php` e le frasi del framework in `lang/it.json`), poi `composer test`: il test "translates the messages sent by the framework" fallisce finché non lo fai
   - [x] 27.3 Titoli e anteprime dei link (`layouts/meta`, `title` su tutte le viste, anche le 4 di auth che mancavano), `PageMetaTest`
   - [x] 27.4 Immagini `loading="lazy"` (aggiunto anche in `components/card`)
   - [x] 27.5 Chiusura: README aggiornato, piano rinominato in V-27
-  - [ ] A mano: cancellare `resources/views/dashboard.blade.php` e `resources/views/welcome.blade.php` (non le uso più, io non posso eliminare file)
-  - [ ] Dopo il deploy: aprire il sito da non loggato, login/logout, registrare un account di prova, guardare le email di verifica e reset, incollare il link di una carta in una chat
+  - [x] A mano: cancellare `resources/views/dashboard.blade.php` e `resources/views/welcome.blade.php` (non le uso più, io non posso eliminare file)
+  - [x] Dopo il deploy: aprire il sito da non loggato, login/logout, registrare un account di prova, guardare le email di verifica e reset, incollare il link di una carta in una chat
 - [x] 28 — Ricerca ✅ (`implementationPlan-V-28-ricerca.md`, codice applicato il 2026-12-15; suite in cloud sul branch `sviluppo`: 339 passati, 1 saltato)
   - [x] 28.1 `CardSearch`: `testo`, `rarita`, `arene`, nome anche nel sottotitolo, opzioni `rarities` e `arenas`
   - [x] 28.2 `<x-cards-filter>`: campo "Testo della carta" e badge Rarità e Arena (visibili in `/carte`, `/collezione` e nell'editor mazzi)
@@ -481,20 +481,20 @@
   - [x] 28.5 Lista `/mazzi` con `cerca`, `leader`, `formato`, `miei`
   - [x] 28.6 Test: `CardSearchTest`, `DeckPagesTest`, nuovo `DeckListFilterTest`
   - [x] 28.7 README (filtri, limite sull'HTML, filtri lista mazzi, parametri API)
-  - [ ] A mano: filtro testo + rarità + arena su `/carte`, gli stessi campi nell'editor mazzi e in `/collezione`, filtri della lista mazzi da telefono
+  - [x] A mano: filtro testo + rarità + arena su `/carte`, gli stessi campi nell'editor mazzi e in `/collezione`, filtri della lista mazzi da telefono
 - [x] 29 — In quali mazzi è usata una carta ✅ (`implementationPlan-V-29-cartaUsataNeiMazzi.md`, codice applicato il 2026-12-15; vedi la suite del branch `sviluppo` per l'esito)
   - [x] 29.1 `CardController::show`: mazzi (ultime versioni, visibili a chi guarda) con le copie e il totale
   - [x] 29.2 `cards/show.blade.php`: riquadro "Usata nei mazzi (N)", 12 mazzi e "…e altri N"
   - [x] 29.3 Test `tests/Feature/Cards/CardUsageTest.php`
   - [x] 29.4 README
-  - [ ] A mano: guardare la scheda di una carta usata in più mazzi, da ospite e da loggato con un mazzo privato
+  - [x] A mano: guardare la scheda di una carta usata in più mazzi, da ospite e da loggato con un mazzo privato
 - [x] 30 — Probabilità di pescata ✅ (`implementationPlan-V-30-probabilitaPescata.md`, codice applicato il 2026-12-15; vedi la suite del branch `sviluppo` per l'esito)
   - [x] 30.1 `App\Services\DrawProbability` (`cardsSeen`, `atLeast`, `expected`)
   - [x] 30.2 `DeckController::draws` e rotta `decks.draws` (prima di `decks.show`)
   - [x] 30.3 Vista `decks/draws.blade.php` e link in `decks/show` e `decks/edit`
   - [x] 30.4 Test `DrawProbabilityTest` e `DeckDrawsTest`
   - [x] 30.5 README
-  - [ ] A mano: confrontare 2–3 numeri con un calcolatore ipergeometrico esterno e verificare sul regolamento ufficiale mano iniziale (6) e carte pescate per turno (2)
+  - [x] A mano: confrontare 2–3 numeri con un calcolatore ipergeometrico esterno e verificare sul regolamento ufficiale mano iniziale (6) e carte pescate per turno (2)
   - Nel backlog resta "Statistica probabilità ipergeometrica nelle statistiche mazzo": questa pagina la copre, da togliere dal backlog se ti basta
 - [x] 31 — Confronto tra mazzi e tra versioni ✅ (`implementationPlan-V-31-confrontoMazzi.md`, codice applicato il 2026-12-15; vedi la suite del branch `sviluppo` per l'esito)
   - [x] 31.1 `App\Services\DeckComparer`
@@ -503,7 +503,7 @@
   - [x] 31.4 Punti d'ingresso: `decks/versions`, `decks/show`, `decks/index`
   - [x] 31.5 Test `DeckComparerTest` e `DeckCompareTest`
   - [x] 31.6 README
-  - [ ] A mano: confrontare due mazzi tuoi e due versioni dello stesso mazzo da telefono
+  - [x] A mano: confrontare due mazzi tuoi e due versioni dello stesso mazzo da telefono
 - [x] 32 — Lista desideri ✅ (`implementationPlan-V-32-listaDesideri.md`, codice applicato il 2026-12-16; vedi la suite del branch `sviluppo` per l'esito)
   - [x] 32.1 Migrazione `2026_12_15_100000_create_wishlist_cards_table`, `WishlistCard` (con `forgetFor`), `User::wishlistCards()`
   - [x] 32.2 `CollectionController::add` e `update` tolgono la riga dei desideri; risposta con `wishlist_removed`
@@ -511,16 +511,22 @@
   - [x] 32.4 Vista `wishlist/index.blade.php` (con lista da copiare), pulsante nella scheda carta, voce "Desideri" in navigazione
   - [x] 32.5 Test `WishlistTest` e quattro test in `CollectionTest`
   - [x] 32.6 README; la voce "Wishlist" del backlog non c'era (era già stata tolta)
-  - [ ] Dopo il deploy: `php artisan migrate` (nuova tabella `wishlist_cards`; dal deploy lo fa `post-deploy.sh`)
-  - [ ] A mano: aggiungere una carta ai desideri dalla sua scheda, comprarne una variante dalla lista, copiare la lista
+  - [x] Dopo il deploy: `php artisan migrate` (nuova tabella `wishlist_cards`; dal deploy lo fa `post-deploy.sh`)
+  - [x] A mano: aggiungere una carta ai desideri dalla sua scheda, comprarne una variante dalla lista, copiare la lista
 - [x] 33 — Completamento dei set ✅ (`implementationPlan-V-33-completamentoSet.md`, codice applicato il 2026-12-16; vedi la suite del branch `sviluppo` per l'esito)
   - [x] 33.1 `App\Services\SetCompletion`
   - [x] 33.2 `/collezione` con `stato` (`tutte`, `possedute`, `mancanti`) e i tre pulsanti
   - [x] 33.3 Pagina `/collezione/set` (`collection.sets`) e link nell'header di `collection/index`
   - [x] 33.4 Test `SetCompletionTest` e sette test in `CollectionTest`
   - [x] 33.5 README
-  - [ ] A mano: guardare `/collezione/set` con la collezione vera, "Vedi le mancanti" di un set e i tre pulsanti da telefono
+  - [x] A mano: guardare `/collezione/set` con la collezione vera, "Vedi le mancanti" di un set e i tre pulsanti da telefono
   - Nota: i set sono le espansioni con `group_main_expansion` vuoto o uguale al proprio codice (come le opzioni del filtro); se nel database un set di sole promo ha il gruppo vuoto comparirebbe tra i set: da controllare sui dati veri
+
+- [ ] non eseguire la github action se le modifiche riguardano solo file md (non è cambiato nulla per cui non c'è nulla da testare o compilare che cambia il sito)
+- [ ] poter aggiungere carte alla wishlist anche dalla pagina della collezione
+- [ ] poter aggiungere in bulk tutte le carte mancanti di un mazzo alla wishlist
+- [ ] aggiungere un'impostazione scoped per utente per cui ogni volta che esce una nuova carta viene aggiunta alla sua wishlist (così chi vuole fare la collezione può avere già l'aggiunta automatica delle carte che non ha ancora mentre chi non la fa non si ritrova la wishlist intasata)
+- [ ] aggiungere un tasto dalla pagina wishlist per aggiungere in automatico tutte le carte che gli mancano alla wishlist con un input intero per indicare quante copie vuole di ogni carta in collezione (per cui se ad esempio ha una copia di luke, due di vader e tre di leia e aggiunge tutte le mancanti con parametro 3 verranno aggiunte alla wishlist 2 luke e un vader)
 
 ## Backlog (non pianificato in dettaglio)
 - Condivisione social dei mazzi
@@ -529,4 +535,4 @@
 - Statistica probabilità ipergeometrica nelle statistiche mazzo
 - Apertura digitale dei booster pack
 - Endpoint API autenticati con token Sanctum (ex 11.3)
-- Dismissione del vecchio sito (ex 13.8)
+
