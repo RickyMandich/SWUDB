@@ -522,11 +522,37 @@
   - [x] A mano: guardare `/collezione/set` con la collezione vera, "Vedi le mancanti" di un set e i tre pulsanti da telefono
   - Nota: i set sono le espansioni con `group_main_expansion` vuoto o uguale al proprio codice (come le opzioni del filtro); se nel database un set di sole promo ha il gruppo vuoto comparirebbe tra i set: da controllare sui dati veri
 
-- [ ] non eseguire la github action se le modifiche riguardano solo file md (non è cambiato nulla per cui non c'è nulla da testare o compilare che cambia il sito)
-- [ ] poter aggiungere carte alla wishlist anche dalla pagina della collezione
-- [ ] poter aggiungere in bulk tutte le carte mancanti di un mazzo alla wishlist
-- [ ] aggiungere un'impostazione scoped per utente per cui ogni volta che esce una nuova carta viene aggiunta alla sua wishlist (così chi vuole fare la collezione può avere già l'aggiunta automatica delle carte che non ha ancora mentre chi non la fa non si ritrova la wishlist intasata)
-- [ ] aggiungere un tasto dalla pagina wishlist per aggiungere in automatico tutte le carte che gli mancano alla wishlist con un input intero per indicare quante copie vuole di ogni carta in collezione (per cui se ad esempio ha una copia di luke, due di vader e tre di leia e aggiunge tutte le mancanti con parametro 3 verranno aggiunte alla wishlist 2 luke e un vader)
+## GitHub Action solo quando serve (2026-12-16, modifica piccola, senza piano)
+- [x] `deploy-unlimiteddb.yml` e `test.yml` hanno `paths-ignore: '**.md'`: un push di soli file `.md` non avvia test, build e deploy; README aggiornato
+- [ ] Da verificare su GitHub: un push di soli `.md` non avvia nulla, un push con anche altri file parte come prima
+
+## Piani scritti il 2026-12-16, da eseguire in quest'ordine
+
+### 34 — Basi della lista desideri (`implementationPlan-34-basiWishlist.md`)
+- [ ] 34.1 Comprando una copia il desiderio scende di quanto si è aggiunto (non sparisce più tutta la riga)
+- [ ] 34.2 Pagina `/desideri` a pagine da 24; "copia/scarica lista" continua a comprendere tutto
+- [ ] 34.3 Test e README
+
+### 35 — Desideri dalla collezione (`implementationPlan-35-wishlistDaCollezione.md`)
+- [ ] 35.1 In `/collezione` ogni carta mostra le copie desiderate con `−` e `+` (il desiderio vale per la carta, qualunque versione)
+- [ ] 35.2 Test e README
+
+### 36 — Mancanti di un mazzo nei desideri (`implementationPlan-36-wishlistDaMazzo.md`)
+- [ ] 36.1 Pulsante nella pagina delle carte mancanti che apre un riquadro (modale) con l'elenco delle carte e delle copie che verranno aggiunte
+- [ ] 36.2 In cima tre caselle: proxy (accesa), prestate (accesa), in altri mazzi (spenta)
+- [ ] 36.3 Premendolo due volte le quantità non raddoppiano
+- [ ] 36.4 Test e README
+
+### 37 — Completa la collezione fino a N copie (`implementationPlan-37-completaCollezione.md`)
+- [ ] 37.1 Pulsante in `/desideri` con due numeri (carte del mazzo; leader e basi), di default 3
+- [ ] 37.2 Per ogni carta: possedute + desiderate = N, oppure possedute ≥ N e desiderate = 0
+- [ ] 37.3 Test e README
+
+### 38 — Carte nuove nei desideri (`implementationPlan-38-carteNuoveInWishlist.md`)
+- [ ] 38.1 Nel profilo due numeri (carte del mazzo; leader e basi): quante copie desiderare di ogni carta nuova, 0 = nessuna
+- [ ] 38.2 Nella registrazione "Opzioni avanzate": aggiungi le carte che esistono già / aggiungi le carte che usciranno (indipendenti)
+- [ ] 38.3 L'import a fine scansione aggiunge le carte nuove
+- [ ] 38.4 Test e README
 
 ## Backlog (non pianificato in dettaglio)
 - Condivisione social dei mazzi

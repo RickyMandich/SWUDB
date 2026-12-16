@@ -356,7 +356,7 @@ Storico: il 2026-10-26 erano 111 passati e 4 falliti (371 asserzioni), tutti nel
 
 Il branch `new` gira sulla VM Oracle (infrastruttura Docker + Traefik dei siti `*.mandich.dev`, host
 `unlimiteddb.mandich.dev`, cartella `~/sites/unlimiteddb`) e si deploya da solo: un push su `new` avvia
-`.github/workflows/deploy-unlimiteddb.yml` (un solo deploy alla volta), che ha tre job in sequenza:
+`.github/workflows/deploy-unlimiteddb.yml` (un solo deploy alla volta). Un push che modifica **solo file `.md`** non avvia nulla (`paths-ignore`, anche in `test.yml`): se il push contiene anche un solo altro file, il workflow parte normalmente. Il workflow ha tre job in sequenza:
 
 1. `test`: lancia la suite Pest sul runner di GitHub (`composer test`, vedi "Test"). Sta fuori dal `Dockerfile` perché l'immagine installa solo le dipendenze di produzione (`composer install --no-dev`) e Pest non c'è. Se un test fallisce, i due job successivi risultano "skipped": su ghcr.io `:new` resta quello vecchio e la VM non esegue `deploy-image.sh`, quindi niente `git pull`, niente `docker pull`, niente migrazioni. Il commit con i test rossi arriva comunque sul branch `new` su GitHub (il blocco è sul deploy, non sul push); la VM si allinea al primo push successivo con la suite verde. Non intercetta i guasti a runtime sulla VM: per quelli c'è il rollback con il tag `sha-<commit>`;
 2. `build`: costruisce l'immagine su GitHub (linux/amd64, con cache) e la pubblica su `ghcr.io/rickymandich/swudb` con i tag `new` e `sha-<commit>`;

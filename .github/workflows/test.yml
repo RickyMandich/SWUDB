@@ -8,6 +8,9 @@ on:
   push:
     branches:
       - 'new-*'
+    # un push che tocca solo file .md non ha niente da testare
+    paths-ignore:
+      - '**.md'
 
 # un solo giro di test per branch: un push nuovo annulla quello ancora in corso
 concurrency:
