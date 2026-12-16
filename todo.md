@@ -504,7 +504,15 @@
   - [x] 31.5 Test `DeckComparerTest` e `DeckCompareTest`
   - [x] 31.6 README
   - [ ] A mano: confrontare due mazzi tuoi e due versioni dello stesso mazzo da telefono
-- [ ] 32 — Lista desideri, con acquisto diretto che la svuota (`implementationPlan-32-listaDesideri.md`)
+- [x] 32 — Lista desideri ✅ (`implementationPlan-V-32-listaDesideri.md`, codice applicato il 2026-12-16; vedi la suite del branch `sviluppo` per l'esito)
+  - [x] 32.1 Migrazione `2026_12_15_100000_create_wishlist_cards_table`, `WishlistCard` (con `forgetFor`), `User::wishlistCards()`
+  - [x] 32.2 `CollectionController::add` e `update` tolgono la riga dei desideri; risposta con `wishlist_removed`
+  - [x] 32.3 `WishlistController` (`index`, `adjust`) e rotte `/desideri`
+  - [x] 32.4 Vista `wishlist/index.blade.php` (con lista da copiare), pulsante nella scheda carta, voce "Desideri" in navigazione
+  - [x] 32.5 Test `WishlistTest` e quattro test in `CollectionTest`
+  - [x] 32.6 README; la voce "Wishlist" del backlog non c'era (era già stata tolta)
+  - [ ] Dopo il deploy: `php artisan migrate` (nuova tabella `wishlist_cards`; dal deploy lo fa `post-deploy.sh`)
+  - [ ] A mano: aggiungere una carta ai desideri dalla sua scheda, comprarne una variante dalla lista, copiare la lista
 - [ ] 33 — Completamento dei set (`implementationPlan-33-completamentoSet.md`)
 
 ## Backlog (non pianificato in dettaglio)

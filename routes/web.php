@@ -11,6 +11,7 @@ use App\Http\Controllers\DeckImportController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProxyController;
 use App\Http\Controllers\TelegramController;
+use App\Http\Controllers\WishlistController;
 use App\Mail\AdminScanReportEmail;
 use App\Mail\NewCardsEmail;
 use App\Models\SystemError;
@@ -126,6 +127,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::patch('/collezione', [CollectionController::class, 'update'])->name('collection.update');
     Route::post('/collezione/aggiungi', [CollectionController::class, 'add'])->name('collection.add');
     Route::patch('/proxy', [ProxyController::class, 'adjust'])->name('proxy.adjust');
+    Route::get('/desideri', [WishlistController::class, 'index'])->name('wishlist.index');
+    Route::patch('/desideri', [WishlistController::class, 'adjust'])->name('wishlist.adjust');
     Route::post('/prestiti', [CardLoanController::class, 'store'])->name('loans.store');
     Route::delete('/prestiti/{loan}', [CardLoanController::class, 'destroy'])->name('loans.destroy');
     Route::get('/mazzo/{username}/{deckname}/delta/{version?}', [DeckController::class, 'gap'])

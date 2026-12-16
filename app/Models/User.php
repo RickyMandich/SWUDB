@@ -86,4 +86,13 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return $this->hasMany(CardLoan::class);
     }
+
+    /**
+     * Cards the user wants to get (wishlist)
+     * Carte che l'utente vuole procurarsi (lista desideri)
+     */
+    public function wishlistCards(): HasMany
+    {
+        return $this->hasMany(WishlistCard::class);
+    }
 }

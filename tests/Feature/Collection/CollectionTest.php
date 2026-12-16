@@ -2,6 +2,7 @@
 
 use App\Models\CollectionCard;
 use App\Models\User;
+use App\Models\WishlistCard;
 
 function setQuantity(User $user, string $cardId, mixed $quantity)
 {
@@ -131,4 +132,59 @@ test('a variant is added on its own line', function () {
     addCopies($user, $variant->id)->assertOk();
 
     expect(CollectionCard::sole()->card_id)->toBe($variant->id);
+});
+
+// ---------------------------------------------------------------- piano 32: i desideri escono con la collezione
+
+test('adding a variant to the collection removes the whole wish of the original card', function () {
+    $user = User::factory()->create();
+    $original = makeCard();
+    $variant = makeCard(['original_card_id' => $original->id, 'variant_type' => 'Hyperspace']);
+    WishlistCard::create(['user_id' => $user->id, 'card_id' => $original->id, 'quantity' => 3]);
+
+    $this->actingAs($user)->postJson(route('collection.add'), ['card_id' => $variant->id])
+        ->assertOk()->assertJson(['wishlist_removed' => true]);
+
+    expect(WishlistCard::count())->toBe(0);
+});
+
+test('adding the original removes the wish and a card that was not wished reports it', function () {
+    $user = User::factory()->create();
+    $wished = makeCard();
+    $other = makeCard();
+    WishlistCard::create(['user_id' => $user->id, 'card_id' => $wished->id, 'quantity' => 1]);
+
+    $this->actingAs($user)->postJson(route('collection.add'), ['card_id' => $other->id])
+        ->assertOk()->assertJson(['wishlist_removed' => false]);
+    expect(WishlistCard::count())->toBe(1);
+
+    $this->actingAs($user)->postJson(route('collection.add'), ['card_id' => $wished->id])
+        ->assertOk()->assertJson(['wishlist_removed' => true]);
+    expect(WishlistCard::count())->toBe(0);
+});
+
+test('setting the collection to 0 keeps the wish, setting it to 3 removes it', function () {
+    $user = User::factory()->create();
+    $card = makeCard();
+    WishlistCard::create(['user_id' => $user->id, 'card_id' => $card->id, 'quantity' => 2]);
+
+    $this->actingAs($user)->patchJson(route('collection.update'), ['card_id' => $card->id, 'quantity' => 0])
+        ->assertOk()->assertJson(['wishlist_removed' => false]);
+    expect(WishlistCard::count())->toBe(1);
+
+    $this->actingAs($user)->patchJson(route('collection.update'), ['card_id' => $card->id, 'quantity' => 3])
+        ->assertOk()->assertJson(['wishlist_removed' => true]);
+    expect(WishlistCard::count())->toBe(0);
+});
+
+test('the wishes of other users stay when someone buys the card', function () {
+    $alice = User::factory()->create();
+    $bob = User::factory()->create();
+    $card = makeCard();
+    WishlistCard::create(['user_id' => $bob->id, 'card_id' => $card->id, 'quantity' => 1]);
+
+    $this->actingAs($alice)->postJson(route('collection.add'), ['card_id' => $card->id])
+        ->assertOk()->assertJson(['wishlist_removed' => false]);
+
+    expect(WishlistCard::where('user_id', $bob->id)->count())->toBe(1);
 });

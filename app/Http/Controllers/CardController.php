@@ -62,7 +62,12 @@ class CardController extends Controller
             ->limit(self::USED_IN_DECKS_LIMIT)
             ->get();
 
-        return view('cards.show', ['card' => $card, 'decksCount' => $decksCount, 'decks' => $decks, 'decksLimit' => self::USED_IN_DECKS_LIMIT]);
+        // copie desiderate dall'utente (solo con email verificata, come la lista desideri)
+        $wished = $request->user()?->hasVerifiedEmail()
+            ? (int) $request->user()->wishlistCards()->where('card_id', $card->id)->value('quantity')
+            : null;
+
+        return view('cards.show', ['card' => $card, 'decksCount' => $decksCount, 'decks' => $decks, 'decksLimit' => self::USED_IN_DECKS_LIMIT, 'wished' => $wished]);
     }
 
     public function newReleases(Request $request): View

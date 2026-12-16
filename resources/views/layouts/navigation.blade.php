@@ -24,6 +24,9 @@
                         <x-nav-link :href="route('collection.index')" :active="request()->routeIs('collection.*')">
                             {{ __('Collezione') }}
                         </x-nav-link>
+                        <x-nav-link :href="route('wishlist.index')" :active="request()->routeIs('wishlist.*')">
+                            {{ __('Desideri') }}
+                        </x-nav-link>
                     @endauth
                     <x-nav-link :href="route('cards.new-releases')" :active="request()->routeIs('cards.new-releases')">
                         {{ __('Ultime uscite') }}
@@ -135,6 +138,9 @@
             @auth
                 <x-responsive-nav-link :href="route('collection.index')" :active="request()->routeIs('collection.*')">
                     {{ __('Collezione') }}
+                </x-responsive-nav-link>
+                <x-responsive-nav-link :href="route('wishlist.index')" :active="request()->routeIs('wishlist.*')">
+                    {{ __('Desideri') }}
                 </x-responsive-nav-link>
             @endauth
             @can('users.manage')

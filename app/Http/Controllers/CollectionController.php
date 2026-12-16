@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Card;
+use App\Models\WishlistCard;
 use App\Models\CollectionCard;
 use App\Services\CardSearch;
 use Illuminate\Http\JsonResponse;
@@ -35,13 +36,15 @@ class CollectionController extends Controller
 
         $key = ['user_id' => $request->user()->id, 'card_id' => $validated['card_id']];
 
+        $wishlistRemoved = false;
         if ((int) $validated['quantity'] === 0) {
-            CollectionCard::where($key)->delete(); // niente righe a zero: la somma per card_id resta corretta senza filtrarle ovunque
+            CollectionCard::where($key)->delete(); // niente righe a zero: la somma per card_id resta corretta senza filtrarle ovunque; i desideri non si toccano
         } else {
             CollectionCard::updateOrCreate($key, ['quantity' => $validated['quantity']]);
+            $wishlistRemoved = WishlistCard::forgetFor($request->user(), Card::findOrFail($validated['card_id'])); // una carta in collezione esce dai desideri
         }
 
-        return response()->json(['status' => 'ok']);
+        return response()->json(['status' => 'ok', 'wishlist_removed' => $wishlistRemoved]);
     }
 
     /**
@@ -58,15 +61,18 @@ class CollectionController extends Controller
         $quantity = (int) ($validated['quantity'] ?? 1);
         $key = ['user_id' => $request->user()->id, 'card_id' => $validated['card_id']];
 
-        $total = DB::transaction(function () use ($key, $quantity) {
+        $card = Card::findOrFail($validated['card_id']);
+
+        [$total, $wishlistRemoved] = DB::transaction(function () use ($key, $quantity, $request, $card) {
             $row = CollectionCard::where($key)->lockForUpdate()->first();
             $total = min(65535, ($row?->quantity ?? 0) + $quantity); // la colonna è unsignedSmallInteger
 
             CollectionCard::updateOrCreate($key, ['quantity' => $total]);
 
-            return $total;
+            // qualunque versione entri in collezione toglie tutta la riga dei desideri della carta originale
+            return [$total, WishlistCard::forgetFor($request->user(), $card)];
         });
 
-        return response()->json(['status' => 'ok', 'card_id' => $validated['card_id'], 'quantity' => $total]);
+        return response()->json(['status' => 'ok', 'card_id' => $validated['card_id'], 'quantity' => $total, 'wishlist_removed' => $wishlistRemoved]);
     }
 }

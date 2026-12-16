@@ -162,6 +162,50 @@
                     </x-bladewind.card>
                 @endisset
 
+                @if ($wished !== null)
+                    <x-bladewind.card title="Lista desideri" has_shadow="false" radius="medium"
+                        class="bg-white dark:bg-gray-800 m-4">
+                        <div class="flex flex-wrap items-center gap-3 text-sm text-gray-800 dark:text-gray-200">
+                            @if ($wished === 0)
+                                <button type="button" data-wish data-card="{{ $card->id }}" data-delta="1"
+                                    class="rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">Aggiungi
+                                    ai desideri</button>
+                            @else
+                                <span class="font-semibold">Desiderata ×{{ $wished }}</span>
+                                <button type="button" data-wish data-card="{{ $card->id }}" data-delta="-1"
+                                    class="rounded-md border border-gray-300 px-3 py-1.5 text-xs font-semibold hover:bg-gray-100 disabled:opacity-50 dark:border-gray-600 dark:hover:bg-gray-700">−1</button>
+                                <button type="button" data-wish data-card="{{ $card->id }}" data-delta="-{{ $wished }}"
+                                    class="rounded-md border border-gray-300 px-3 py-1.5 text-xs font-semibold hover:bg-gray-100 disabled:opacity-50 dark:border-gray-600 dark:hover:bg-gray-700">Togli</button>
+                                <a class="underline" href="{{ route('wishlist.index') }}">Vai alla lista</a>
+                            @endif
+                        </div>
+                    </x-bladewind.card>
+
+                    <script>
+                        document.addEventListener('click', async (event) => {
+                            const button = event.target.closest('[data-wish]');
+                            if (!button) return;
+                            button.disabled = true;
+                            try {
+                                const response = await fetch("{{ route('wishlist.adjust') }}", {
+                                    method: 'PATCH',
+                                    headers: {
+                                        'Content-Type': 'application/json',
+                                        Accept: 'application/json',
+                                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                                    },
+                                    body: JSON.stringify({ card_id: button.dataset.card, delta: parseInt(button.dataset.delta, 10) }),
+                                });
+                                if (!response.ok) throw new Error(response.status);
+                                window.location.reload();
+                            } catch (e) {
+                                button.disabled = false;
+                                alert('Salvataggio non riuscito, riprova.');
+                            }
+                        });
+                    </script>
+                @endif
+
                 <x-bladewind.card title="Usata nei mazzi ({{ $decksCount }})" has_shadow="false" radius="medium"
                     class="bg-white dark:bg-gray-800 m-4">
                     @if ($decks->isEmpty())
