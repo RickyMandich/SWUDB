@@ -524,7 +524,7 @@
 
 ## GitHub Action solo quando serve (2026-12-16, modifica piccola, senza piano)
 - [x] `deploy-unlimiteddb.yml` e `test.yml` hanno `paths-ignore: '**.md'`: un push di soli file `.md` non avvia test, build e deploy; README aggiornato
-- [ ] Da verificare su GitHub: un push di soli `.md` non avvia nulla, un push con anche altri file parte come prima
+- [x] Verificato su GitHub il 2026-12-17: un push di soli `.md` non avvia nulla, né su `new-*` né su `new`; un push con anche altri file fa partire tutto
 
 ## Piani scritti il 2026-12-16, eseguiti (uniti in `new` il 2026-12-16)
 
