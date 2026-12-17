@@ -561,6 +561,10 @@
 - [x] "Completa la collezione" con il catalogo intero sulla VM (provato il 2026-12-17)
 - [x] La migration `2026_12_17_100000_add_wishlist_settings_to_users_table` passa in produzione (confermato il 2026-12-17)
 
+## Riquadro coperto dallo sfondo (2026-12-17, modifica piccola, senza piano)
+- [x] `<x-modal>`: aggiunto `relative` al riquadro. Con Tailwind 4 la classe `transform` da sola non lo solleva più sopra lo sfondo, che a fine animazione lo copriva (vale per tutti i riquadri del sito)
+- [ ] Da verificare da telefono dopo il deploy: riquadro "carte mancanti → desideri" (chiaro e scuro) e conferma di eliminazione account nel profilo
+
 ## Backlog (non pianificato in dettaglio)
 - Condivisione social dei mazzi
 - Tag personalizzati per i mazzi (Aggro/Control/Budget/Meta)
