@@ -140,6 +140,5 @@
 - Condivisione social dei mazzi
 - Tag personalizzati per i mazzi (Aggro/Control/Budget/Meta)
 - Deck-building guidato per principianti
-- Statistica probabilità ipergeometrica nelle statistiche mazzo
 - Apertura digitale dei booster pack
 - Endpoint API autenticati con token Sanctum (ex 11.3)

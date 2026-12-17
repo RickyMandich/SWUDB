@@ -129,6 +129,7 @@ class ImportCardsFromSwuApiJob implements ShouldQueue
                 'artist',
                 'publishedAt',
             ],
+            'sort[0]' => 'id:asc', // ordine fisso: senza, tra una pagina e l'altra una carta può saltare o ripetersi
             'pagination[page]' => $this->page,
             'pagination[pageSize]' => self::PAGE_SIZE,
         ]);
