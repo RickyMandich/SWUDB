@@ -46,6 +46,8 @@
 | 36 | [Mancanti di un mazzo nei desideri](todo/36-wishlistDaMazzo.md) | ✅ chiuso |
 | 37 | [Completa la collezione](todo/37-completaCollezione.md) | ✅ chiuso |
 | 38 | [Carte nuove nei desideri](todo/38-carteNuoveInWishlist.md) | ✅ chiuso |
+| 39 | [Tag dei mazzi](todo/39-tagMazzi.md) | 🔧 in corso |
+| 40 | [Condivisione dei mazzi](todo/40-condivisioneMazzi.md) | ⏳ da fare |
 | — | [Dark mode UI](todo/darkModeUi.md) | ✅ chiuso |
 
 ## Documentazione e infrastruttura trasversale
@@ -137,8 +139,6 @@
 - [x] Conferma di eliminazione account nel profilo (stesso `<x-modal>`) provata da telefono il 2026-12-17
 
 ## Backlog (non pianificato in dettaglio)
-- Condivisione social dei mazzi
-- Tag personalizzati per i mazzi (Aggro/Control/Budget/Meta)
 - Deck-building guidato per principianti
 - Apertura digitale dei booster pack
 - Endpoint API autenticati con token Sanctum (ex 11.3)

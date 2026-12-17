@@ -74,6 +74,11 @@ class Deck extends Model
         return $this->belongsTo(User::class);
     }
 
+    public function tags()
+    {
+        return $this->belongsToMany(Tag::class, 'deck_tag');
+    }
+
     public function cards()
     {
         return $this->belongsToMany(Card::class, 'deck_cards', 'deck_id', 'card_id')

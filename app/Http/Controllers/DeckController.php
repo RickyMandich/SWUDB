@@ -6,6 +6,7 @@ use App\Enums\DeckFormat;
 use App\Models\Card;
 use App\Models\CardLoan;
 use App\Models\Deck;
+use App\Models\Tag;
 use App\Models\User;
 use App\Services\CardSearch;
 use App\Services\DeckExporter;
@@ -50,9 +51,10 @@ class DeckController extends Controller
             'leader' => ['nullable', 'string', 'max:100'],
             'formato' => ['nullable', Rule::enum(DeckFormat::class)],
             'miei' => ['nullable', 'boolean'],
+            'tag' => ['nullable', 'integer'],
         ]);
 
-        $decks = Deck::with('leaders', 'baseCard', 'user') // eager load: anteprima nella lista senza N+1
+        $decks = Deck::with('leaders', 'baseCard', 'user', 'tags') // eager load: anteprima nella lista senza N+1
             ->latestVersions() // solo l'ultima versione di ogni catena
             ->visibleTo($user)
             ->when($validated['cerca'] ?? null, fn ($q, $nome) => $q->where('name', 'like', "%{$nome}%"))
@@ -61,6 +63,7 @@ class DeckController extends Controller
             )))
             ->when($validated['formato'] ?? null, fn ($q, $formato) => $q->where('format', $formato))
             ->when($user && $request->boolean('miei'), fn ($q) => $q->where('user_id', $user->id))
+            ->when($validated['tag'] ?? null, fn ($q, $tag) => $q->whereHas('tags', fn ($t) => $t->where('tags.id', $tag)))
             ->latest()
             ->paginate(20)
             ->withQueryString();
@@ -68,6 +71,7 @@ class DeckController extends Controller
         return view('decks.index', [
             'decks' => $decks,
             'filters' => $validated,
+            'tags' => Tag::filterOptions($user)->get(),
             'hasFilters' => collect($validated)->contains(fn ($v) => filled($v) && $v !== '0' && $v !== false),
         ]);
     }
@@ -112,11 +116,21 @@ class DeckController extends Controller
             'name' => Deck::nameRules($deck->user_id, $deck->name),
             'format' => ['required', Rule::enum(DeckFormat::class)],
             'is_public' => ['required', 'boolean'],
+            'tags' => ['nullable', 'array'],
+            'tags.*' => ['integer'],
+            'new_tags' => ['nullable', 'string', 'max:200'],
         ]);
 
         DB::transaction(function () use ($deck, $validated, $request) {
             $deck->update(['format' => $validated['format']]);
             $deck->versionChain()->update(['name' => $validated['name'], 'is_public' => $request->boolean('is_public')]);
+
+            // i tag valgono per tutte le versioni
+            $tagIds = Tag::idsFromInput($deck, $validated['tags'] ?? [], $validated['new_tags'] ?? null);
+            foreach ($deck->versionChain()->get() as $version) {
+                $version->tags()->sync($tagIds);
+            }
+            Tag::pruneUnused();
         });
 
         return redirect()->route('decks.edit', [$username, $validated['name']])
@@ -133,6 +147,7 @@ class DeckController extends Controller
         Gate::authorize('delete', $deck);
 
         $deck->versionChain()->delete();
+        Tag::pruneUnused();
 
         return redirect()->route('decks.index')->with('status', "Mazzo \"{$deck->name}\" eliminato.");
     }
@@ -272,7 +287,7 @@ class DeckController extends Controller
         $deck = $this->resolveDeck($username, $deckname, $version);
         Gate::authorize('view', $deck);
 
-        $deck->load(['cards.aspects', 'cards.traits', 'leaders', 'baseCard', 'user']);
+        $deck->load(['cards.aspects', 'cards.traits', 'leaders', 'baseCard', 'user', 'tags']);
         $validationErrors = DeckFormatValidatorFactory::make($deck->format)->validate($deck);
         $isLatest = ! $deck->nextVersion()->exists();
         $stats = $this->getDeckStatisticsData($deck);
@@ -498,6 +513,7 @@ class DeckController extends Controller
             $newVersion->version = $deck->version + 1;
             $newVersion->previous_version_id = $deck->id;
             $newVersion->save();
+            $newVersion->tags()->sync($deck->tags->pluck('id'));
             $deck->update(['assembled' => false]);
 
             // Snapshot delle sole ~25-30 righe di deck_cards
@@ -627,6 +643,7 @@ class DeckController extends Controller
                 'version' => 1,
             ]);
 
+            $copy->tags()->sync($source->tags->pluck('id'));
             $copy->cards()->attach(
                 $source->cards->mapWithKeys(fn (Card $card) => [$card->id => ['quantity' => $card->pivot->quantity]])->all()
             );

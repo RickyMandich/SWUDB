@@ -16,4 +16,4 @@ Piano: [`implementationPlan-V-23-listaMancantiEPrestiti.md`](../implementationPl
 - [x] Rilanciare la suite da host (`composer test`)
 - [x] Provare a mano la migration su una copia del database con prestiti già presenti (il backfill non ha un test automatico)
 - [x] Provare a mano nel browser: Copia e Scarica .txt con le tre combinazioni di caselle, vista "Tutte", prestito su una carta coperta da proxy
-- Limite noto: i prestiti segnati da un utente su un mazzo di un altro restano sulla versione che guardava, non seguono le nuove versioni dell'autore
+- (2026-12-17) Il vecchio "limite noto" sui prestiti segnati su mazzi di altri non serve: si lavora su una copia propria, dove il mazzo è proprio

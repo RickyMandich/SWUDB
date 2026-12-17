@@ -66,6 +66,13 @@
 
     <div class="py-8" x-data="deckCardPreview()">
         <div class="mx-auto max-w-7xl space-y-6 px-4 sm:px-6 lg:px-8">
+            @if ($deck->tags->isNotEmpty())
+                <div class="flex flex-wrap gap-1">
+                    @foreach ($deck->tags as $tag)
+                        <x-badge :color="'#e5e7eb'" :textColor="'#374151'">{{ $tag->name }}</x-badge>
+                    @endforeach
+                </div>
+            @endif
             @unless ($isLatest)
                 <x-bladewind.alert type="info" showIcon="false" showCloseIcon="false">
                     Stai consultando la versione v{{ $deck->version }}, in sola lettura.

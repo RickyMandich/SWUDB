@@ -211,6 +211,31 @@
                         <x-input-error :messages="$errors->settings->get('format')" class="mt-2" />
                     </div>
 
+                    @php
+                        $selectableTags = \App\Models\Tag::selectable($deck)->get();
+                        $checkedTags = collect(old('tags', $deck->tags->pluck('id')->all()))->map(fn ($id) => (int) $id);
+                    @endphp
+                    <fieldset>
+                        <legend class="text-sm font-medium text-gray-700 dark:text-gray-300">Tag (massimo {{ \App\Models\Tag::MAX_PER_DECK }})</legend>
+                        <div class="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+                            @foreach ($selectableTags as $tag)
+                                <label class="inline-flex items-center gap-2 text-sm text-gray-800 dark:text-gray-200">
+                                    <input type="checkbox" name="tags[]" value="{{ $tag->id }}" @checked($checkedTags->contains($tag->id))
+                                        class="rounded border-gray-300 text-indigo-600 shadow-sm focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-900">
+                                    {{ $tag->name }}
+                                </label>
+                            @endforeach
+                        </div>
+                        <x-input-error :messages="$errors->settings->get('tags')" class="mt-2" />
+                    </fieldset>
+
+                    <div>
+                        <x-input-label for="deck-new-tags" value="Nuovi tag (separati da virgola, da 2 a 30 caratteri)" />
+                        <x-text-input id="deck-new-tags" name="new_tags" type="text" class="mt-1 block w-full"
+                            :value="old('new_tags')" maxlength="200" />
+                        <x-input-error :messages="$errors->settings->get('new_tags')" class="mt-2" />
+                    </div>
+
                     <label class="inline-flex items-center gap-2 text-sm text-gray-800 dark:text-gray-200">
                         <input type="hidden" name="is_public" value="0">
                         <input type="checkbox" name="is_public" value="1" @checked(old('is_public', $deck->is_public))
@@ -218,7 +243,7 @@
                         Mazzo pubblico
                     </label>
 
-                    <p class="text-xs text-gray-500 dark:text-gray-400">Nome e visibilità valgono per tutte le versioni.
+                    <p class="text-xs text-gray-500 dark:text-gray-400">Nome, visibilità e tag valgono per tutte le versioni.
                         Cambiando nome cambia anche l'indirizzo del mazzo.</p>
 
                     <div class="flex justify-end"><x-primary-button>Salva impostazioni</x-primary-button></div>

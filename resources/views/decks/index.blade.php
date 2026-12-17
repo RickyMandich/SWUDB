@@ -39,6 +39,16 @@
                             @endforeach
                         </select>
                     </div>
+                    <div>
+                        <x-input-label for="tag" value="Tag" />
+                        <select id="tag" name="tag"
+                            class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300">
+                            <option value="">Tutti</option>
+                            @foreach ($tags as $tag)
+                                <option value="{{ $tag->id }}" @selected((string) ($filters['tag'] ?? '') === (string) $tag->id)>{{ $tag->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
                     @auth
                         <div class="flex items-end">
                             <label class="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
@@ -72,6 +82,13 @@
                                 <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
                                     {{ $deck->format->label() }} · {{ $deck->user->name }} · v{{ $deck->version }}
                                 </p>
+                                @if ($deck->tags->isNotEmpty())
+                                    <div class="mt-1 flex flex-wrap gap-1">
+                                        @foreach ($deck->tags as $tag)
+                                            <x-badge :color="'#e5e7eb'" :textColor="'#374151'">{{ $tag->name }}</x-badge>
+                                        @endforeach
+                                    </div>
+                                @endif
                             </div>
 
                             <div class="flex w-full flex-wrap items-center gap-2 lg:w-auto">
