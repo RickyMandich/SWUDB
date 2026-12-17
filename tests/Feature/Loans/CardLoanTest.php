@@ -222,3 +222,22 @@ test('the loans of a user are reachable from the user model', function () {
 
     expect($user->cardLoans)->toHaveCount(1);
 });
+
+test('giving back everything from one person only touches that deck and that user', function () {
+    $user = User::factory()->create();
+    $card = makeCard();
+    $deck = makeDeck($user, [[$card, 2]]);
+    $otherDeck = makeDeck($user, [[$card, 1]], ['name' => 'altro-mazzo']);
+
+    makeLoan($user, $card, 'Luca', 2, $deck);
+    $anna = makeLoan($user, $card, 'Anna', 1, $deck);
+    $elsewhere = makeLoan($user, $card, 'Luca', 1, $otherDeck);
+    $notMine = makeLoan(User::factory()->create(), $card, 'Luca', 1, $deck);
+
+    $this->actingAs($user)
+        ->deleteJson(route('loans.destroy-lender'), ['deck_id' => $deck->id, 'lender_name' => 'Luca'])
+        ->assertOk()
+        ->assertJson(['deleted' => 1]);
+
+    expect(CardLoan::pluck('id')->sort()->values()->all())->toBe([$anna->id, $elsewhere->id, $notMine->id]);
+});
