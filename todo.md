@@ -47,7 +47,7 @@
 | 37 | [Completa la collezione](todo/37-completaCollezione.md) | ✅ chiuso |
 | 38 | [Carte nuove nei desideri](todo/38-carteNuoveInWishlist.md) | ✅ chiuso |
 | 39 | [Tag dei mazzi](todo/39-tagMazzi.md) | 🔧 in corso |
-| 40 | [Condivisione dei mazzi](todo/40-condivisioneMazzi.md) | ⏳ da fare |
+| 40 | [Condivisione dei mazzi](todo/40-condivisioneMazzi.md) | 🔧 in corso |
 | — | [Dark mode UI](todo/darkModeUi.md) | ✅ chiuso |
 
 ## Documentazione e infrastruttura trasversale

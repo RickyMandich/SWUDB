@@ -5,7 +5,8 @@ Piano: [`implementationPlan-40-condivisioneMazzi.md`](../implementationPlan-40-c
 [← Torna al todo generale](../todo.md)
 
 ## Avanzamento
-- [ ] Step 1 — anteprima del link (`image` e descrizione)
-- [ ] Step 2 — riquadro "Condividi"
-- [ ] Step 3 — test
-- [ ] Step 4 — README
+- [x] Step 1 — anteprima del link (`image` e descrizione)
+- [x] Step 2 — riquadro "Condividi"
+- [x] Step 3 — test (`DeckSharingTest`)
+- [x] Step 4 — README
+- [ ] Da provare a mano dopo il deploy: incollare il link in Telegram/Discord, pulsante "Condividi…" dal telefono
