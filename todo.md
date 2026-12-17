@@ -563,7 +563,7 @@
 
 ## Riquadro coperto dallo sfondo (2026-12-17, modifica piccola, senza piano)
 - [x] `<x-modal>`: aggiunto `relative` al riquadro. Con Tailwind 4 la classe `transform` da sola non lo solleva più sopra lo sfondo, che a fine animazione lo copriva (vale per tutti i riquadri del sito)
-- [ ] Da verificare da telefono: la conferma di eliminazione account nel profilo (usa lo stesso `<x-modal>`)
+- [x] Conferma di eliminazione account nel profilo (stesso `<x-modal>`) provata da telefono il 2026-12-17
 
 ## Backlog (non pianificato in dettaglio)
 - Condivisione social dei mazzi
