@@ -94,6 +94,7 @@ it('pagina correttamente su piu\' pagine', function () {
     (new ImportCardsFromSwuApiJob)->handle(app(TelegramService::class), app(CardImageDownloader::class));
 
     expect(Http::recorded(fn ($request) => str_contains($request->url(), 'card-list')))->toHaveCount(3); // 2 originali + 1 varianti
+    Http::assertSent(fn ($request) => str_contains(urldecode($request->url()), 'sort[0]=id:asc'));
     expect(Card::count())->toBe(2);
 });
 
