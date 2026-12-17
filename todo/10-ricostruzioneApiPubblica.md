@@ -1,0 +1,14 @@
+# 10 — API pubblica
+
+Piano: [`implementationPlan-V-10-ricostruzioneApiPubblica.md`](../implementationPlan-V-10-ricostruzioneApiPubblica.md)
+
+[← Torna al todo generale](../todo.md)
+
+## 10 — API pubblica (Fase 11) ✅ `implementationPlan-V-10-ricostruzioneApiPubblica.md` (rinominato il 2026-10-26)
+- [x] 11.1 Sanctum (`install:api`): `laravel/sanctum` in `composer.json`, `config/sanctum.php`, `routes/api.php` registrato in `bootstrap/app.php`, migration `2026_10_19_093052_create_personal_access_tokens_table` (verificato sul codice il 2026-10-19; l'esecuzione di `migrate` non è verificata)
+- [x] 11.2 Endpoint pubblici `/api/cards/search`, `/api/cards/{expansion}/{number}`, `/api/decks/{userName}/{deckName}` (verificati sul codice il 2026-10-19). Scostamenti dal piano originale, tutti voluti: `throttle:60,1` sull'intero gruppo di rotte (non solo sulla ricerca); `search()` usa `CardSearch::FILTER_KEYS` e `->withQueryString()`; il mazzo restituito è l'ultima versione pubblica (`whereDoesntHave('nextVersion')`). URL stabile dei mazzi risolto: `{userName}/{deckName}` (Step 11.2.4)
+  - [x] Bug trovati e corretti dall'utente il 2026-10-19: mancavano gli `use` di `CardResource` e `DeckResource` nei due controller (errore 500 su ogni endpoint), `search()` usava i vecchi nomi dei filtri (ignorati in silenzio), `show` dei mazzi non sceglieva la versione
+- [x] 11.4 API Resources (`CardResource`, `DeckResource`; quest'ultima espone anche `version`)
+- [x] 11.5 Test Pest dell'API (`tests/Feature/Api/PublicApiTest.php`): file scritto (14 test, Step 11.5.1–11.5.5); ultima esecuzione (2026-10-26) 14 su 14 verdi dopo 11.5.8; 11.5.6: esito di `composer test` annotato nel README (2026-10-26), piano rinominato in `implementationPlan-V-10-ricostruzioneApiPubblica.md` (2026-10-26); 11.5.7 (errori sempre in JSON sotto `/api`) è opzionale
+  - [x] 11.5.8 (applicato dall'utente il 2026-10-26, verificato sul codice e dalla suite: 111 passati; `aspectOrderKey()` presente con i due rami per driver. Il blocco `orderByRaw` duplicato in `applyDefaultOrder()` è stato tolto dall'utente il 2026-10-26) Storico: Bug `CardBuilder::applyDefaultOrder()`: SQL solo MariaDB (`GROUP_CONCAT ... ORDER BY ... SEPARATOR`, `LPAD`) che SQLite dei test non capisce; correzione nel piano 10 (metodo `aspectOrderKey()` con ramo per driver). Da applicare nel codice, poi rilanciare la suite intera. Confermato dal log del 2026-10-23: la stessa causa fa fallire 26 test in tutto (`PublicApiTest` 7, `DeckPagesTest` 4: 'removing a card detaches it', 'card search paginates by 30', 'card search applies the catalogue filters', 'a logged user imports a json file'; `CardSearchTest` 7, `DeckExporterTest` 1, `DeckImporterTest` 7), quindi la correzione sblocca quasi tutta la suite
+- 11.3 Endpoint autenticati con token Sanctum: spostato nel backlog (deciso il 2026-12-10). `User` non ha ancora il trait `HasApiTokens`
