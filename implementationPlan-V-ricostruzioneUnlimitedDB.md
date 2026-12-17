@@ -6,13 +6,13 @@
 > non contiene step da eseguire.
 >
 > Ambiente: `C:\Users\RickyMandich\PROJECT\unlimiteddb`, Laravel 12, PHP 8.2 (cmd.exe), MariaDB, Pest, Breeze, deploy Docker + Traefik su VM Oracle (`*.mandich.dev`).
-> Progresso puntuale: [`todo.md`](todo.md). Stato del codice: [`README.md`](README.md).
+> Progresso puntuale: [`todo.md`](todo.md) (indice) e cartella [`todo/`](todo). Stato del codice: [`README.md`](README.md).
 
 ## Come si usa
 
 ### Ordine di esecuzione
 Eseguire i piani in ordine di numero. Ogni piano elenca in testa i propri prerequisiti. Quando un piano è completato si rinomina da `implementationPlan-NN-...md` a `implementationPlan-V-NN-...md`
-e si spunta `todo.md`.
+e si spunta il suo file in `todo/` (lo stato va segnato anche nell'indice di `todo.md`).
 
 | N. | File | Contenuto | Stato |
 |---|---|---|---|

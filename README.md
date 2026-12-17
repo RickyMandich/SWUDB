@@ -13,7 +13,7 @@ Sito: <https://unlimiteddb.mandich.dev> (host impostato da `SITE_HOST` nel `.env
 
 > **Questo README descrive il progetto così com'è oggi**, non come sarà a fine implementation plan.
 > Ciò che non funziona ancora è indicato esplicitamente ("Non ancora implementato"). La roadmap sta in
-> [`todo.md`](todo.md) e negli implementation plan numerati, il cui indice e ordine di esecuzione sono in [`implementationPlan-V-ricostruzioneUnlimitedDB.md`](implementationPlan-V-ricostruzioneUnlimitedDB.md).
+> [`todo.md`](todo.md) (voci generiche), nella cartella [`todo/`](todo) (avanzamento di ogni piano) e negli implementation plan numerati, il cui indice e ordine di esecuzione sono in [`implementationPlan-V-ricostruzioneUnlimitedDB.md`](implementationPlan-V-ricostruzioneUnlimitedDB.md).
 
 ## Stato attuale
 
@@ -61,10 +61,10 @@ Sito: <https://unlimiteddb.mandich.dev> (host impostato da `SITE_HOST` nel `.env
 - Import carte (piano 12 completato il 2026-10-27): l'import completo in locale ha elaborato 32 pagine e 3135 carte con 0 problemi e picco di memoria 80 MB; provati anche l'invio di una sola mail con le carte nuove e la ripresa con `cards:scan --page=N`.
 - Import carte, lock appeso: il lock di `cards:scan` può restare appeso fino a 3 ore se un worker muore senza che la coda chiami `failed()`; per liberarlo `php artisan cache:forget cards-import:running` (nel container `app`).
 - Varianti delle carte (piano 14, `implementationPlan-V-14-variantiCarte.md` e sua correzione): **il codice è applicato** (colonne `original_card_id`, `variant_type` e `variant_code` su `cards`, import a due fasi originali → varianti, scheda con le altre versioni, `DeckGapCalculator` per carta originale, test in `CardVariantsTest` e `DeckGapCalculatorTest`), è in produzione dal 2026-11-25 ed era stato provato in locale (2026-11-15): 10801 carte (3278 originali e 7523 varianti) e 0 errori. Il primo scan aveva dato 1430 errori `Duplicate entry ... cards_expansion_number_unique` sulle varianti, risolti con la migration `2026_11_15_171800` (indice non unico su `(expansion, number)`) e rilanciando `cards:scan --phase=variants`.
-- Mazzi (piani 06 e 07, rifiniture aperte; dettaglio in `todo.md`):
+- Mazzi (piani 06 e 07, rifiniture aperte; dettaglio in `todo/06-ricostruzioneMazziDominio.md` e `todo/07-ricostruzioneMazziPagine.md`):
   - `'JTL24'` (Data Vault) è scritto a mano nei tre validator (scelta voluta, per ora);
   - import TXT: i nomi nel database sono in italiano, quindi per nome funziona solo con file esportati da questo sito (per nomi inglesi si usa il JSON, che identifica la carta dall'id).
-- API pubblica, rifiniture (piano 10, `todo.md` 11.3): i test sono in `tests/Feature/Api/PublicApiTest.php` (14, tutti verdi dal 2026-10-26: `CardBuilder::aspectOrderKey()` sceglie l'SQL per MariaDB o SQLite); gli endpoint autenticati con token Sanctum non esistono (`User` non ha `HasApiTokens`).
+- API pubblica, rifiniture (piano 10, `todo/10-ricostruzioneApiPubblica.md` 11.3): i test sono in `tests/Feature/Api/PublicApiTest.php` (14, tutti verdi dal 2026-10-26: `CardBuilder::aspectOrderKey()` sceglie l'SQL per MariaDB o SQLite); gli endpoint autenticati con token Sanctum non esistono (`User` non ha `HasApiTokens`).
 - Pagina iniziale (piano 27): `/` e il vecchio `/dashboard` (solo per i segnalibri) rimandano al catalogo `/carte`; la dashboard e la `welcome` di Breeze non esistono più. Il logo nel menu e il dopo-login portano al catalogo; dopo la registrazione si va alla pagina "verifica la tua email". Il sito resta pubblico e la registrazione aperta.
 - Sito in italiano (piano 27): `APP_LOCALE=it` e `APP_FALLBACK_LOCALE=it` in `.env-overrides`. Le frasi delle viste sono già in italiano; quelle inglesi di Breeze (login, profilo, avvisi) sono tradotte in `lang/it.json`; messaggi di validazione, di autenticazione, paginazione ed email del framework vengono da `laravel-lang/lang` e stanno in `lang/it/` e nelle chiavi inglesi di `lang/it.json`, copiati con `php artisan lang:add it` (i file copiati vanno nel commit). Il formato dei mazzi si mostra con `DeckFormat::label()` ("Twin Suns", non `twin_suns`). `tests/Feature/Lang/TranslationsTest.php` fallisce se una frase inglese usata con `__()` non ha traduzione: la frase va aggiunta a `lang/it.json` (se è scritta già in italiano nella vista, all'elenco `ITALIAN_ORIGINALS` del test).
 - Titoli e anteprime (piano 27): `<x-app-layout>` e `<x-guest-layout>` accettano `title`, `description` e `image`; `layouts/meta.blade.php` ne ricava `<title>Pagina · Nome sito</title>`, la meta description e i tag Open Graph (`og:image` solo se c'è l'immagine, per la scheda carta). Ogni vista con un layout deve avere `title` (lo controlla `tests/Feature/PageMetaTest.php`). Il nome del sito nel titolo viene da `APP_NAME` del `.env`. Le immagini delle carte hanno `loading="lazy"` (`components/card`, `deck-card-row`, `deck-cover` e le varianti in `cards/show`).
@@ -121,7 +121,8 @@ routes/web.php, routes/api.php, routes/console.php  rotte web, API e schedulazio
 tests/                                test Pest (Feature/Auth, Feature/Cards, Feature/Collection, Feature/Decks, Feature/Jobs, Feature/Services, Feature/Telegram, ProfileTest, ...; helper `makeCard()`/`makeDeck()` in Pest.php)
 .agent/rules/*.md                     regole specifiche del progetto (da rispettare sempre)
 .env-overrides                        variabili NON sensibili tracciate in Git (versione app)
-todo.md                               roadmap/avanzamento
+todo.md                               voci generiche, backlog e indice dell'avanzamento dei piani
+todo/NN-*.md                          avanzamento di un singolo implementation plan
 implementationPlan-NN-*.md            piani di implementazione numerati, in ordine di esecuzione (indice: implementationPlan-V-ricostruzioneUnlimitedDB.md)
 ```
 
@@ -406,7 +407,7 @@ La versione sta in `.env-overrides` (`APP_VERSION_PRIMARY/SECONDARY/TERTIARY`). 
   4. rinomina in `implementationPlan-V-{changeToBeDone}.md` per segnarlo come completato
      (per i piani numerati `implementationPlan-V-NN-...md`; i file `*.pdf` sono in `.gitignore`, quelli `implementationPlan-V-*.md` si committano).
   Per modifiche molto piccole il piano non serve.
-- Tenere aggiornato `todo.md` a specchio di ogni modifica.
+- Tenere aggiornato il todo a specchio di ogni modifica: l'avanzamento di un piano va in `todo/NN-nome.md` (stessi numeri di step, con la riga nell'indice di `todo.md`), tutto il resto in `todo.md`.
 - **Il README va di pari passo con il codice effettivamente implementato**, non con quello solo pianificato: si
   aggiorna quando una funzionalità è davvero nel codice, e ciò che è pianificato ma assente si segnala come tale
   in "Non ancora implementato".
