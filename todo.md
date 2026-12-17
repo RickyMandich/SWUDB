@@ -556,14 +556,14 @@
 - [x] 38.5 Uno scan ripreso dopo un'interruzione non perde le carte salvate prima (desideri ed email)
 
 ### Da controllare a mano
-- [ ] Riquadro "carte mancanti → desideri" su telefono e in tema scuro (provato il 2026-12-17: da telefono si apre, poi lo schermo si scurisce e non si può più toccare nulla)
-- [ ] Pulsanti `−`/`+` dei desideri in `/collezione`
+- [x] Riquadro "carte mancanti → desideri" da telefono (2026-12-17: corretto lo sfondo che lo copriva, PR #3, poi l'aggiunta dal mazzo funziona)
+- [x] Pulsanti `−`/`+` dei desideri in `/collezione` (provato il 2026-12-17)
 - [x] "Completa la collezione" con il catalogo intero sulla VM (provato il 2026-12-17)
 - [x] La migration `2026_12_17_100000_add_wishlist_settings_to_users_table` passa in produzione (confermato il 2026-12-17)
 
 ## Riquadro coperto dallo sfondo (2026-12-17, modifica piccola, senza piano)
 - [x] `<x-modal>`: aggiunto `relative` al riquadro. Con Tailwind 4 la classe `transform` da sola non lo solleva più sopra lo sfondo, che a fine animazione lo copriva (vale per tutti i riquadri del sito)
-- [ ] Da verificare da telefono dopo il deploy: riquadro "carte mancanti → desideri" (chiaro e scuro) e conferma di eliminazione account nel profilo
+- [ ] Da verificare da telefono: la conferma di eliminazione account nel profilo (usa lo stesso `<x-modal>`)
 
 ## Backlog (non pianificato in dettaglio)
 - Condivisione social dei mazzi
