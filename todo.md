@@ -526,7 +526,7 @@
 - [x] `deploy-unlimiteddb.yml` e `test.yml` hanno `paths-ignore: '**.md'`: un push di soli file `.md` non avvia test, build e deploy; README aggiornato
 - [ ] Da verificare su GitHub: un push di soli `.md` non avvia nulla, un push con anche altri file parte come prima
 
-## Piani scritti il 2026-12-16, eseguiti (branch `new-wishlist`, da unire in `new`)
+## Piani scritti il 2026-12-16, eseguiti (uniti in `new` il 2026-12-16)
 
 ### 34 — Basi della lista desideri (`implementationPlan-V-34-basiWishlist.md`)
 - [x] 34.1 Comprando una copia il desiderio scende di quanto si è aggiunto (non sparisce più tutta la riga)
@@ -556,10 +556,14 @@
 - [x] 38.5 Uno scan ripreso dopo un'interruzione non perde le carte salvate prima (desideri ed email)
 
 ### Da controllare a mano
-- [ ] Riquadro "carte mancanti → desideri" su telefono e in tema scuro
+- [ ] Riquadro "carte mancanti → desideri" su telefono e in tema scuro (provato il 2026-12-17: da telefono si apre, poi lo schermo si scurisce e non si può più toccare nulla)
 - [ ] Pulsanti `−`/`+` dei desideri in `/collezione`
-- [ ] "Completa la collezione" con il catalogo intero sulla VM
-- [ ] La migration `2026_12_17_100000_add_wishlist_settings_to_users_table` passa in produzione
+- [x] "Completa la collezione" con il catalogo intero sulla VM (provato il 2026-12-17)
+- [x] La migration `2026_12_17_100000_add_wishlist_settings_to_users_table` passa in produzione (confermato il 2026-12-17)
+
+## Riquadro coperto dallo sfondo (2026-12-17, modifica piccola, senza piano)
+- [x] `<x-modal>`: aggiunto `relative` al riquadro. Con Tailwind 4 la classe `transform` da sola non lo solleva più sopra lo sfondo, che a fine animazione lo copriva (vale per tutti i riquadri del sito)
+- [ ] Da verificare da telefono dopo il deploy: riquadro "carte mancanti → desideri" (chiaro e scuro) e conferma di eliminazione account nel profilo
 
 ## Backlog (non pianificato in dettaglio)
 - Condivisione social dei mazzi
