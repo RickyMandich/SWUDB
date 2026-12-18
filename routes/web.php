@@ -135,6 +135,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/desideri/completa', [WishlistController::class, 'fill'])->name('wishlist.fill');
     Route::post('/prestiti', [CardLoanController::class, 'store'])->name('loans.store');
     Route::delete('/prestiti/{loan}', [CardLoanController::class, 'destroy'])->name('loans.destroy');
+    Route::delete('/prestiti', [CardLoanController::class, 'destroyFromLender'])->name('loans.destroy-lender');
     Route::get('/mazzo/{username}/{deckname}/delta/{version?}', [DeckController::class, 'gap'])
         ->whereNumber('version')->name('decks.gap');
 });

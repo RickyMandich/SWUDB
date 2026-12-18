@@ -107,6 +107,20 @@
                 @endforeach
             </dl>
 
+            {{-- Un pulsante per persona: restituisce tutte le sue carte prestate per questo mazzo --}}
+            @if ($deckLenders->isNotEmpty())
+                <div class="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
+                    <h3 class="font-semibold text-gray-800 dark:text-gray-100">Prestiti per questo mazzo</h3>
+                    <div class="mt-2 flex flex-wrap gap-2">
+                        @foreach ($deckLenders as $lender => $copies)
+                            <x-secondary-button type="button" data-gap-return-all="{{ $lender }}">
+                                Restituisci tutto a {{ $lender }} ({{ $copies }})
+                            </x-secondary-button>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
+
             @if (count($exportRows) > 0)
                 @include('decks.partials.wishlist-modal')
             @endif
@@ -401,6 +415,19 @@
                     lender_name: name.value.trim(),
                     quantity: parseInt(quantity.value, 10)
                 });
+                return;
+            }
+
+            // Restituisci tutto: elimina i prestiti di una persona per questo mazzo, dopo conferma
+            const giveBackAll = event.target.closest('[data-gap-return-all]');
+            if (giveBackAll) {
+                const lender = giveBackAll.dataset.gapReturnAll;
+                if (confirm(`Segnare come restituite tutte le carte prestate da ${lender} per questo mazzo?`)) {
+                    gapRun(giveBackAll, "{{ route('loans.destroy-lender') }}", 'DELETE', {
+                        deck_id: GAP_DECK_ID,
+                        lender_name: lender
+                    });
+                }
                 return;
             }
 
