@@ -706,6 +706,9 @@ class DeckController extends Controller
         $loanLines = CardLoan::where('user_id', $user->id)->where('deck_id', $deck->id)->whereIn('card_id', $cards->keys())
             ->orderBy('lender_name')->get()->groupBy('card_id');
         $lenderNames = CardLoan::where('user_id', $user->id)->distinct()->orderBy('lender_name')->pluck('lender_name');
+        // copie prestate per questo mazzo, per persona (pulsanti "Restituisci tutto")
+        $deckLenders = CardLoan::where('user_id', $user->id)->where('deck_id', $deck->id)
+            ->selectRaw('lender_name, SUM(quantity) as copies')->groupBy('lender_name')->orderBy('lender_name')->pluck('copies', 'lender_name');
 
         // altri mazzi assemblati che contengono le carte del mazzo (riga "Anche in")
         $otherDecks = $gap['otherDecks'];
@@ -735,6 +738,6 @@ class DeckController extends Controller
         // copie già desiderate, mostrate nel riquadro "Aggiungi ai desideri"
         $wishes = $user->wishlistCards()->whereIn('card_id', $exportIds)->pluck('quantity', 'card_id');
 
-        return view('decks.gap', compact('wishes', 'deck', 'mode', 'quantities', 'cards', 'summary', 'variants', 'loanLines', 'lenderNames', 'breakdown', 'otherDecks', 'exportRows', 'rarities'));
+        return view('decks.gap', compact('wishes', 'deck', 'mode', 'quantities', 'cards', 'summary', 'variants', 'loanLines', 'lenderNames', 'deckLenders', 'breakdown', 'otherDecks', 'exportRows', 'rarities'));
     }
 }

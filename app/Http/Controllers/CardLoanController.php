@@ -60,4 +60,24 @@ class CardLoanController extends Controller
 
         return response()->json(['status' => 'ok']);
     }
+
+    /**
+     * Gives back everything borrowed from one person for ONE deck
+     * Restituisce in un colpo tutto quello che una persona ha prestato per UN mazzo
+     */
+    public function destroyFromLender(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'deck_id' => ['required', 'integer'],
+            'lender_name' => ['required', 'string', 'max:100'],
+        ]);
+
+        // il filtro sull'utente basta: si toccano solo i propri prestiti
+        $deleted = CardLoan::where('user_id', $request->user()->id)
+            ->where('deck_id', $validated['deck_id'])
+            ->where('lender_name', $validated['lender_name'])
+            ->delete();
+
+        return response()->json(['status' => 'ok', 'deleted' => $deleted]);
+    }
 }

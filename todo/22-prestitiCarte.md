@@ -13,4 +13,4 @@ Piano: [`implementationPlan-V-22-prestitiCarte.md`](../implementationPlan-V-22-p
 - [x] Step 6 Test (2026-12-11): `tests/Feature/Loans/CardLoanTest.php`, casi sui prestiti in `DeckGapCalculatorTest` e `DeckGapTest`, helper `makeLoan()` in `tests/Pest.php`
 - [x] Step 7 README e `todo.md` (2026-12-11)
 - [x] Suite rilanciata da host il 2026-12-11: 260 passati, 1 saltato, nessun fallito; piano rinominato in `implementationPlan-V-22-prestitiCarte.md`
-- Fuori piano (da decidere): pulsante "restituisci tutto a {nome}"
+- [x] (2026-12-17) Pulsante "restituisci tutto a {nome}", solo per il mazzo aperto. Da provare a mano
