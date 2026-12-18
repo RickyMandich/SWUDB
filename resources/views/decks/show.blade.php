@@ -14,8 +14,15 @@
         ->sortBy(fn($cards, $key) => $groupOrder[$key] ?? 99)
         ->map(fn($g) => $g->sortBy([['cost', 'asc'], ['name', 'asc']]));
 @endphp
+@php
+    // anteprima del link (solo mazzi pubblici): arte del primo leader e, nel testo, leader e base
+    $leaderArt = $deck->leaders->first()?->front_art_path;
+    $previewImage = $deck->is_public && $leaderArt ? asset('storage/' . $leaderArt) : null;
+    $previewCards = collect([$deck->leaders->pluck('name')->join(' + '), $deck->baseCard->first()?->name])->filter()->join(' · ');
+@endphp
 <x-app-layout :title="$deck->name . ' · v' . $deck->version"
-    :description="'Mazzo ' . $deck->format->label() . ' di ' . $deck->user->name . ': leader, base, carte e statistiche.'">
+    :description="'Mazzo ' . $deck->format->label() . ' di ' . $deck->user->name . ($previewCards !== '' ? ': ' . $previewCards . '.' : ': leader, base, carte e statistiche.')"
+    :image="$previewImage">
     <x-slot name="header">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="text-xl font-semibold leading-tight text-gray-800 dark:text-gray-200">
@@ -66,6 +73,20 @@
 
     <div class="py-8" x-data="deckCardPreview()">
         <div class="mx-auto max-w-7xl space-y-6 px-4 sm:px-6 lg:px-8">
+            @if ($deck->tags->isNotEmpty())
+                <div class="flex flex-wrap gap-1">
+                    @foreach ($deck->tags as $tag)
+                        <x-badge :color="'#e5e7eb'" :textColor="'#374151'">{{ $tag->name }}</x-badge>
+                    @endforeach
+                </div>
+            @endif
+            @if ($deck->is_public)
+                @include('decks.partials.share', ['deck' => $deck])
+            @else
+                @can('update', $deck)
+                    <p class="text-sm text-gray-500 dark:text-gray-400">Rendi il mazzo pubblico (nelle impostazioni) per poterlo condividere.</p>
+                @endcan
+            @endif
             @unless ($isLatest)
                 <x-bladewind.alert type="info" showIcon="false" showCloseIcon="false">
                     Stai consultando la versione v{{ $deck->version }}, in sola lettura.
