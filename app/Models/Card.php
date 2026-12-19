@@ -48,6 +48,7 @@ class Card extends Model
         'number',
         'cid',
         'swu_id',
+        'swu_hash',
         'original_card_id',
         'variant_type',
         'variant_code',

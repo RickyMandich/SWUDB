@@ -1,5 +1,7 @@
 <?php
 
+use App\Jobs\DownloadCardImageJob;
+use App\Jobs\ImportCardJob;
 use App\Jobs\ImportCardsFromSwuApiJob;
 use App\Mail\AdminScanReportEmail;
 use App\Mail\NewCardsEmail;
@@ -69,7 +71,7 @@ function fakeSwuHttp(array $standard = [], array $variants = [], array $reprints
 
 function runScan(): void
 {
-    (new ImportCardsFromSwuApiJob)->handle(app(TelegramService::class), app(CardImageDownloader::class));
+    (new ImportCardsFromSwuApiJob)->handle(app(TelegramService::class));
 }
 
 it('crea le carte nuove ricevute dall\'API', function () {
@@ -96,18 +98,17 @@ it('unisce i tre gruppi dell\'API e dura quanto il più lungo', function () {
     fakeSwuHttp(routes: [
         SWU_URL.'printingType%5D=all*' => Http::sequence()
             ->push(swuPayload([swuDoc(2)], 1, [swuDoc(0)], [swuDoc(1)], leadersPages: 2))
-            ->push(swuPayload([], 1, [swuDocNumber(7)], [], leadersPages: 2))
-            ->push(swuPayload()), // passata delle varianti
+            ->push(swuPayload([], 1, [swuDocNumber(7)], [], leadersPages: 2)),
     ]);
     Mail::fake();
 
     runScan();
 
     expect(Card::count())->toBe(4);
-    expect(Http::recorded(fn ($request) => str_contains($request->url(), 'printingType%5D=all')))->toHaveCount(3); // 2 pagine di originali + 1 di varianti
+    expect(Http::recorded(fn ($request) => str_contains($request->url(), 'printingType%5D=all')))->toHaveCount(2);
 });
 
-it('percorre originali e varianti con filtro all, ordine fisso e limite di pagina', function () {
+it('scarica con filtro all, ordine fisso e limite di pagina, una sola passata', function () {
     fakeSwuHttp([swuDoc(0)]);
     Mail::fake();
 
@@ -117,9 +118,8 @@ it('percorre originali e varianti con filtro all, ordine fisso e limite di pagin
         && str_contains(urldecode($request->url()), 'sort=-set._order')
         && str_contains($request->url(), 'locale=it')
         && str_contains($request->url(), 'limit=34'));
-    // una passata per le originali e una per le varianti: l'API non filtra per standard/reprint/variant (restituisce 0 carte)
-    expect(Http::recorded(fn ($request) => str_contains($request->url(), 'card-database')))->toHaveCount(2);
-    Http::assertNotSent(fn ($request) => str_contains($request->url(), 'printingType%5D=standard'));
+    // l'API non filtra per standard/reprint/variant (restituisce 0 carte): una passata con all, le stampe si dividono nel job
+    expect(Http::recorded(fn ($request) => str_contains($request->url(), 'card-database')))->toHaveCount(1);
 });
 
 it('registra un SystemError su dati malformati invece di fermare lo scan', function () {
@@ -195,15 +195,12 @@ it('renderizza il report admin anche con errori senza chiave error nel contesto'
     expect($html)->toContain('Carta X');
 });
 
-it('riprende da una pagina con cards:scan --page', function () {
-    fakeSwuHttp([swuDoc(0)]);
-    Mail::fake();
+it('cards:scan accoda il job pagina sulla coda scan', function () {
+    Queue::fake();
 
-    Artisan::call('cards:scan', ['--page' => 2]);
+    Artisan::call('cards:scan');
 
-    Http::assertSent(fn ($request) => str_contains($request->url(), 'page=2') && str_contains($request->url(), 'printingType%5D=all'));
-    // la prima richiesta è la pagina 2 (la fase varianti, dopo, riparte dalla 1)
-    expect(Http::recorded()->first()[0]->url())->toContain('page=2');
+    Queue::assertPushedOn('scan', ImportCardsFromSwuApiJob::class, fn ($job) => $job->page === 1 && $job->startsRun);
 });
 
 it('non avvia due scan insieme', function () {
@@ -304,29 +301,6 @@ it('salta le immagini delle varianti se disattivate', function () {
     expect(Card::where('cid', '2851839336')->value('front_art_path'))->toBeNull();
 });
 
-it('cards:scan --phase=variants accoda la fase varianti', function () {
-    Queue::fake();
-
-    Artisan::call('cards:scan', ['--phase' => 'variants']);
-
-    Queue::assertPushed(ImportCardsFromSwuApiJob::class, fn ($job) => $job->phase === ImportCardsFromSwuApiJob::PHASE_VARIANTS && $job->page === 1 && $job->printing() === 'variant');
-});
-
-it('cards:scan rifiuta una fase sconosciuta', function () {
-    Queue::fake();
-
-    expect(Artisan::call('cards:scan', ['--phase' => 'boh']))->toBe(1);
-
-    Queue::assertNothingPushed();
-});
-
-it('un job in coda serializzato prima dei piani 14 e 41 riparte dalla fase originali, stampe standard', function () {
-    $job = (new ReflectionClass(ImportCardsFromSwuApiJob::class))->newInstanceWithoutConstructor();
-
-    expect($job->phase)->toBe(ImportCardsFromSwuApiJob::PHASE_ORIGINALS)
-        ->and($job->printing())->toBe('standard');
-});
-
 it('la release_date non cambia nelle scansioni successive di una carta già presente', function () {
     fakeSwuHttp([swuDoc(0)]);
     Mail::fake();
@@ -345,19 +319,19 @@ it('la release_date non cambia nelle scansioni successive di una carta già pres
         ->and($firstDate)->not->toBe(now()->toDateString());
 });
 
-it('non accoda due volte la pagina successiva se la stessa pagina viene rielaborata', function () {
+it('la pagina 1 accoda le altre una volta sola anche se viene rielaborata', function () {
     fakeSwuHttp(routes: [SWU_URL.'printingType%5D=all*' => Http::response(swuPayload([swuDoc(0)], 3))]);
     Queue::fake();
     Mail::fake();
 
     // la coda riassegna il job se supera retry_after mentre il primo gira ancora: la pagina viene elaborata due volte
     $first = new ImportCardsFromSwuApiJob(1);
-    $first->handle(app(TelegramService::class), app(CardImageDownloader::class));
-    $again = new ImportCardsFromSwuApiJob(1, $first->runId);
-    $again->handle(app(TelegramService::class), app(CardImageDownloader::class));
+    $first->handle(app(TelegramService::class));
+    (new ImportCardsFromSwuApiJob(1, $first->runId))->handle(app(TelegramService::class));
 
-    Queue::assertPushed(ImportCardsFromSwuApiJob::class, 1);
-    Queue::assertPushed(ImportCardsFromSwuApiJob::class, fn ($job) => $job->page === 2 && $job->runId === $first->runId);
+    Queue::assertPushed(ImportCardsFromSwuApiJob::class, 2); // pagine 2 e 3, una volta ciascuna
+    Queue::assertPushed(ImportCardsFromSwuApiJob::class, fn ($job) => $job->page === 3 && $job->runId === $first->runId);
+    Queue::assertPushedOn('scan', ImportCardJob::class);
 });
 
 it('aggiunge le carte nuove ai desideri solo di chi l\'ha chiesto, senza toccare quelli esistenti', function () {
@@ -398,4 +372,68 @@ it('si ferma con un errore chiaro se la risposta dell\'API ha una forma inattesa
     Mail::fake();
 
     expect(fn () => runScan())->toThrow(RuntimeException::class, 'risposta API inattesa, chiavi ricevute: data, meta');
+});
+
+it('una carta invariata dall\'ultimo scan non viene riscritta', function () {
+    fakeSwuHttp([swuDoc(0)]);
+    Mail::fake();
+    runScan();
+    $card = Card::firstOrFail();
+    expect($card->swu_hash)->not->toBeNull();
+
+    // una modifica a mano sopravvive: la carta ha la stessa impronta e viene saltata
+    $card->update(['name' => 'Modificato a mano']);
+    runScan();
+
+    expect(Card::firstOrFail()->name)->toBe('Modificato a mano');
+});
+
+it('una carta con impronta diversa viene riscritta', function () {
+    fakeSwuHttp([swuDoc(0)]);
+    Mail::fake();
+    runScan();
+    Card::firstOrFail()->update(['name' => 'Vecchio nome', 'swu_hash' => 'impronta-vecchia']);
+
+    runScan();
+
+    expect(Card::firstOrFail()->name)->toBe('Direttore Krennic');
+});
+
+it('una carta invariata a cui manca l\'immagine la riceve alla scansione successiva', function () {
+    fakeSwuHttp([swuDoc(0)]);
+    Mail::fake();
+    runScan();
+    Card::firstOrFail()->update(['front_art_path' => null]);
+
+    runScan();
+
+    expect(Card::firstOrFail()->front_art_path)->not->toBeNull();
+});
+
+it('una variante il cui originale arriva nello stesso scan aspetta e viene salvata dopo', function () {
+    Expansion::create(['expansion' => 'ASH', 'rotation' => '1']);
+    $original = swuDoc(2, ['id' => 'originale-ash-0000000001', 'legacyUid' => '0694894752', 'cardNumber' => 5, 'set' => ['code' => 'ASH']]);
+    // la variante è prima dell'originale nella risposta: senza lista d'attesa fallirebbe
+    fakeSwuHttp([swuDoc(4), $original]);
+    Mail::fake();
+
+    runScan();
+
+    expect(Card::count())->toBe(2)
+        ->and(Card::where('cid', '2851839336')->value('original_card_id'))->toBe(Card::where('cid', '0694894752')->value('id'))
+        ->and(SystemError::count())->toBe(0);
+});
+
+it('il job immagine ritenta se il download fallisce e salva l\'errore solo alla fine', function () {
+    Storage::fake('public');
+    Http::fake(['*' => Http::response('', 500)]);
+    $card = makeCard(['front_art_path' => null]);
+    $job = new DownloadCardImageJob($card->id, 'front', 'https://cdn.example/x.webp');
+
+    expect(fn () => $job->handle(app(CardImageDownloader::class)))->toThrow(RuntimeException::class);
+    expect(SystemError::count())->toBe(0)->and($job->tries)->toBe(5);
+
+    $job->failed(new RuntimeException('boom'));
+
+    expect(SystemError::where('source', CardImageDownloader::class)->where('message', 'like', "%{$card->cid}%")->exists())->toBeTrue();
 });
