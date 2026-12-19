@@ -167,13 +167,13 @@
                         class="bg-white dark:bg-gray-800 m-4">
                         <div class="flex flex-wrap items-center gap-3 text-sm text-gray-800 dark:text-gray-200">
                             @if ($wished === 0)
-                                <button type="button" data-wish data-card="{{ $card->id }}" data-delta="1"
+                                <button type="button" data-wish data-card="{{ $base->id }}" data-delta="1"
                                     class="rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">Aggiungi ai desideri</button>
                             @else
                                 <span class="font-semibold">Desiderata ×{{ $wished }}</span>
-                                <button type="button" data-wish data-card="{{ $card->id }}" data-delta="-1"
+                                <button type="button" data-wish data-card="{{ $base->id }}" data-delta="-1"
                                     class="rounded-md border border-gray-300 px-3 py-1.5 text-xs font-semibold hover:bg-gray-100 disabled:opacity-50 dark:border-gray-600 dark:hover:bg-gray-700">−1</button>
-                                <button type="button" data-wish data-card="{{ $card->id }}" data-delta="-{{ $wished }}"
+                                <button type="button" data-wish data-card="{{ $base->id }}" data-delta="-{{ $wished }}"
                                     class="rounded-md border border-gray-300 px-3 py-1.5 text-xs font-semibold hover:bg-gray-100 disabled:opacity-50 dark:border-gray-600 dark:hover:bg-gray-700">Togli</button>
                                 <a class="underline" href="{{ route('wishlist.index') }}">Vai alla lista</a>
                             @endif
@@ -233,28 +233,31 @@
                     @endif
                 </x-bladewind.card>
 
-                @if ($card->variants->isNotEmpty())
+                @if ($versions->isNotEmpty())
                     <x-bladewind.card title="Altre versioni" has_shadow="false" radius="medium"
                         class="bg-white dark:bg-gray-800 m-4">
                         <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
-                            @foreach ($card->variants as $variant)
-                                <figure class="text-center text-sm text-gray-800 dark:text-gray-200">
-                                    @if ($variant->front_art_path)
-                                        <img src="{{ Storage::url($variant->front_art_path) }}"
-                                            alt="{{ $variant->name }} ({{ $variant->variant_type }})"
-                                            class="mx-auto block h-auto w-full rounded-lg" loading="lazy">
-                                    @else
-                                        <div
-                                            class="flex aspect-[5/7] w-full items-center justify-center rounded-lg bg-gray-100 text-xs text-gray-500 dark:bg-gray-700 dark:text-gray-400">
-                                            Immagine non disponibile
-                                        </div>
-                                    @endif
-                                    <figcaption class="mt-1">
-                                        <span class="font-medium">{{ $variant->variant_type ?? 'Variante' }}</span><br>
-                                        <span
-                                            class="text-xs text-gray-500 dark:text-gray-400">{{ $variant->expansion }}-{{ $variant->number }}</span>
-                                    </figcaption>
-                                </figure>
+                            @foreach ($versions as $version)
+                                <a href="{{ route('cards.show', [$version->expansion, $version->number]) }}"
+                                    class="block rounded-lg text-center text-sm text-gray-800 hover:opacity-80 focus:outline-2 focus:outline-offset-2 dark:text-gray-200">
+                                    <figure>
+                                        @if ($version->front_art_path)
+                                            <img src="{{ Storage::url($version->front_art_path) }}"
+                                                alt="{{ $version->name }} ({{ $version->variant_type ?? 'versione base' }})"
+                                                class="mx-auto block h-auto w-full rounded-lg" loading="lazy">
+                                        @else
+                                            <div
+                                                class="flex aspect-[5/7] w-full items-center justify-center rounded-lg bg-gray-100 text-xs text-gray-500 dark:bg-gray-700 dark:text-gray-400">
+                                                Immagine non disponibile
+                                            </div>
+                                        @endif
+                                        <figcaption class="mt-1">
+                                            <span class="font-medium">{{ $version->id === $base->id ? 'Versione base' : ($version->variant_type ?? 'Variante') }}</span><br>
+                                            <span
+                                                class="text-xs text-gray-500 dark:text-gray-400">{{ $version->expansion }}-{{ $version->number }}</span>
+                                        </figcaption>
+                                    </figure>
+                                </a>
                             @endforeach
                         </div>
                     </x-bladewind.card>

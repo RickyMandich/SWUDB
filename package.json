@@ -19,6 +19,7 @@
         "vite": "^7.0.7"
     },
     "dependencies": {
-        "@alpinejs/collapse": "^3.17.4"
+        "@alpinejs/collapse": "^3.17.4",
+        "@fontsource/figtree": "^5.3.1"
     }
 }

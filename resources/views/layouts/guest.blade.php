@@ -9,8 +9,6 @@
     @include('layouts.meta')
 
     <!-- Fonts -->
-    <link rel="preconnect" href="https://fonts.bunny.net">
-    <link href="https://fonts.bunny.net/css?family=figtree:400,500,600&display=swap" rel="stylesheet" />
     @include('layouts.favicons')
 
     <!-- Scripts -->
@@ -45,6 +43,8 @@
         <div class="w-full sm:max-w-md mt-6 px-6 py-4 bg-white dark:bg-gray-800 shadow-md overflow-hidden sm:rounded-lg">
             {{ $slot }}
         </div>
+
+        <x-site-footer class="mt-6 w-full" />
     </div>
 </body>
 

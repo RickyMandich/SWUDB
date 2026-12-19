@@ -41,22 +41,20 @@ class CardController extends Controller
 
         $card = (clone $query)->originals()->first() ?? $query->firstOrFail();
 
-        // Se l'URL puntava a una variante/promo, rimanda all'originale
-        if ($card->original_card_id !== null) {
-            $original = $card->originalCard;
+        // Una variante/promo si mostra in primo piano (piano 43); la carta base finisce tra le altre versioni.
+        // Mazzi e desideri sono sempre della carta base: i mazzi hanno solo originali.
+        $base = $card->original_card_id !== null ? $card->originalCard : $card;
 
-            return redirect()->route('cards.show', ['expansion' => $original->expansion, 'number' => $original->number], 301);
-        }
-
-        $card->load(['variants' => fn ($q) => $q->orderBy('variant_code')->orderBy('expansion')->orderBy('number')]);
+        $base->load(['variants' => fn ($q) => $q->orderBy('variant_code')->orderBy('expansion')->orderBy('number')]);
+        $versions = collect([$base])->merge($base->variants)->reject(fn (Card $version) => $version->id === $card->id)->values();
 
         // Mazzi che usano la carta: solo l'ultima versione e solo quelli che chi guarda può vedere (i mazzi hanno solo originali)
         $usedIn = Deck::latestVersions()->visibleTo($request->user())
-            ->whereHas('cards', fn ($q) => $q->where('cards.id', $card->id));
+            ->whereHas('cards', fn ($q) => $q->where('cards.id', $base->id));
         $decksCount = (clone $usedIn)->count();
         $decks = $usedIn->with(['user', 'leaders'])
             ->select('decks.*')
-            ->addSelect(['copies' => DeckCard::select('quantity')->whereColumn('deck_id', 'decks.id')->where('card_id', $card->id)->limit(1)])
+            ->addSelect(['copies' => DeckCard::select('quantity')->whereColumn('deck_id', 'decks.id')->where('card_id', $base->id)->limit(1)])
             ->orderByDesc('copies')
             ->latest('decks.updated_at')
             ->limit(self::USED_IN_DECKS_LIMIT)
@@ -64,10 +62,10 @@ class CardController extends Controller
 
         // copie desiderate dall'utente (solo con email verificata, come la lista desideri)
         $wished = $request->user()?->hasVerifiedEmail()
-            ? (int) $request->user()->wishlistCards()->where('card_id', $card->id)->value('quantity')
+            ? (int) $request->user()->wishlistCards()->where('card_id', $base->id)->value('quantity')
             : null;
 
-        return view('cards.show', ['card' => $card, 'decksCount' => $decksCount, 'decks' => $decks, 'decksLimit' => self::USED_IN_DECKS_LIMIT, 'wished' => $wished]);
+        return view('cards.show', ['card' => $card, 'base' => $base, 'versions' => $versions, 'decksCount' => $decksCount, 'decks' => $decks, 'decksLimit' => self::USED_IN_DECKS_LIMIT, 'wished' => $wished]);
     }
 
     public function newReleases(Request $request): View

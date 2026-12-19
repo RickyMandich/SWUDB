@@ -8,6 +8,7 @@ use App\Http\Controllers\CardLoanController;
 use App\Http\Controllers\CollectionController;
 use App\Http\Controllers\DeckController;
 use App\Http\Controllers\DeckImportController;
+use App\Http\Controllers\LegalController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProxyController;
 use App\Http\Controllers\TelegramController;
@@ -84,6 +85,11 @@ Route::middleware(['auth', 'verified', 'permission:expansions.manage'])
     });
 
 Route::get('/carte', [CardController::class, 'index'])->name('cards.index');
+// Pagine legali (piano 44), pubbliche: le linka il footer
+Route::get('/privacy', [LegalController::class, 'privacy'])->name('legal.privacy');
+Route::get('/cookie', [LegalController::class, 'cookie'])->name('legal.cookie');
+Route::get('/note-legali', [LegalController::class, 'notes'])->name('legal.notes');
+
 Route::get('/carte/{expansion}/{number}', [CardController::class, 'show'])->name('cards.show');
 Route::get('/nuove-uscite', [CardController::class, 'newReleases'])->name('cards.new-releases');
 
