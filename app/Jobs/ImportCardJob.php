@@ -73,6 +73,7 @@ class ImportCardJob implements ShouldQueue
         }
 
         $run->cardFinished();
+        $run->reportProgress();
     }
 
     /** Saves the card; $changed tells whether an existing card changed name, subtitle, rarity or texts */

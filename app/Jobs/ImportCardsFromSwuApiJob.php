@@ -101,6 +101,7 @@ class ImportCardsFromSwuApiJob implements ShouldQueue
                 // così le carte già salvate allora contano ancora come nuove (desideri ed email)
                 'started_at' => Cache::rememberForever(self::UNFINISHED_KEY, fn () => now()->startOfSecond()->toIso8601String()),
                 'message_id' => $progress?->messageId,
+                'run_started_at' => now()->toIso8601String(),
             ];
             $run->putState($state);
             if (! $this->startsRun) {
@@ -147,10 +148,7 @@ class ImportCardsFromSwuApiJob implements ShouldQueue
             $run->increment('pages_done');
         }
 
-        // l'avanzamento su Telegram non si aggiorna a ogni pagina: con più worker sarebbero troppe modifiche al secondo
-        if ($state['message_id'] && Cache::add($run->key('progress-throttle'), true, now()->addSeconds(5))) {
-            $telegram->editMessage($chatId, $state['message_id'], "Scan in corso: pagine {$run->count('pages_done')}/{$state['total_pages']}, carte salvate {$run->count('processed')}");
-        }
+        $run->reportProgress();
 
         $run->advance();
     }
