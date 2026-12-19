@@ -311,7 +311,7 @@ class ImportCardsFromSwuApiJob implements ShouldQueue
             if ($isNew) {
                 $card->release_date = Carbon::now()->toDateString();
             }
-            $changed = ! $isNew && $card->isDirty(['name', 'title', 'rarity', 'text', 'deploy_text']);
+            $changed = ! $isNew && $this->hasMeaningfulChange($card);
             $card->save();
 
             $this->syncAspectsAndTraits($card, $data);
@@ -337,6 +337,28 @@ class ImportCardsFromSwuApiJob implements ShouldQueue
 
             return null;
         }
+    }
+
+    /**
+     * Whether name, subtitle, rarity or texts really changed: null and '', surrounding spaces and empty paragraphs don't count.
+     * Se nome, sottotitolo, rarità o testi sono davvero cambiati: null e '', spazi ai bordi e paragrafi vuoti non contano.
+     */
+    private function hasMeaningfulChange(Card $card): bool
+    {
+        $normalize = fn ($value) => trim(str_replace('<p></p>', '', (string) $value));
+
+        foreach (['name', 'title', 'rarity', 'text', 'deploy_text'] as $field) {
+            if ($card->isDirty($field) && $normalize($card->getOriginal($field)) !== $normalize($card->{$field})) {
+                Log::info("Carta {$card->cid}: {$field} cambiato", [
+                    'prima' => Str::limit($normalize($card->getOriginal($field)), 120),
+                    'dopo' => Str::limit($normalize($card->{$field}), 120),
+                ]);
+
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function createExpansionIfMissing(string $expansionCode, array $set, string $latestRotation): void
