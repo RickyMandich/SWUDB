@@ -9,7 +9,7 @@ Piano: [`implementationPlan-V-41-nuoveApi.md`](../implementationPlan-V-41-nuoveA
 - [x] 41.1 `SwuCardMapper`
 - [x] 41.2 Migration `swu_id` e `Card::$fillable`
 - [x] 41.3 Config `services.swu.*` e `.env.example`
-- [x] 41.4 Job di import sulla nuova API
+- [x] 41.4 Job di import sulla nuova API (filtro `all` e divisione locale per `printingType`: gli altri valori danno 0 carte)
 - [x] 41.5 Fixture e test (mapper e job); suite intera verde (455 test)
 - [x] 41.6 README, todo
 - [ ] 41.7 Primo scan su una copia del DB reale e query di verifica (a mano)

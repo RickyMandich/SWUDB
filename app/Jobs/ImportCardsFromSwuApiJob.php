@@ -149,7 +149,7 @@ class ImportCardsFromSwuApiJob implements ShouldQueue
             'page' => $this->page,
             'limit' => (int) config('services.swu.page_limit', self::DEFAULT_PAGE_LIMIT),
             'sort' => config('services.swu.sort', self::DEFAULT_SORT), // ordine fisso: senza, tra una pagina e l'altra una carta può saltare o ripetersi
-            'filters[printingType]' => $printing,
+            'filters[printingType]' => 'all', // l'API ignora (restituisce 0 carte) standard/reprint/variant: funzionano solo default e all, le stampe si dividono qui
         ]);
 
         if ($response->failed()) {
@@ -158,11 +158,18 @@ class ImportCardsFromSwuApiJob implements ShouldQueue
         }
 
         $payload = $response->json() ?? [];
+        if (! array_intersect_key($payload, array_flip(['leaders', 'bases', 'other']))) {
+            // forma diversa da quella attesa: meglio fermarsi con un messaggio chiaro che chiudere lo scan a 0 carte
+            $keys = implode(', ', array_keys($payload)) ?: '(vuota)';
+            throw new \RuntimeException("Pagina {$this->page}: risposta API inattesa, chiavi ricevute: {$keys}. Corpo: ".Str::limit($response->body(), 300));
+        }
         $groups = array_map(fn (string $group) => (array) ($payload[$group] ?? []), ['leaders', 'bases', 'other']);
         // le tre liste hanno la stessa `page` ma un numero di pagine diverso: lo scan dura quanto la più lunga
         $lastPage = max(1, ...array_map(fn (array $group) => (int) ($group['totalPages'] ?? 0), $groups));
         $latestRotation = Expansion::max('rotation') ?? '0';
-        $docs = array_merge(...array_map(fn (array $group) => $group['docs'] ?? [], $groups));
+        $allDocs = array_merge(...array_map(fn (array $group) => $group['docs'] ?? [], $groups));
+        // fase originali = standard e ristampe, fase varianti = varianti: le varianti hanno bisogno degli originali già a DB
+        $docs = array_values(array_filter($allDocs, fn (array $doc) => (($doc['printingType']['slug'] ?? null) === self::PRINTING_VARIANT) === ($this->phase === self::PHASE_VARIANTS)));
 
         $telegram->editMessage($chatId, $state['message_id'], "Scan in corso: pagina {$this->page}/{$lastPage} - Fase {$this->phase} ({$printing})");
 
@@ -186,7 +193,7 @@ class ImportCardsFromSwuApiJob implements ShouldQueue
         $state['changed'] = ($state['changed'] ?? 0) + $changed;
         // per stadio e per pagina (non un totale che cresce): una pagina rielaborata non conta due volte
         $state['expected'][$printing] = array_sum(array_map(fn (array $group) => (int) ($group['totalDocs'] ?? 0), $groups));
-        $state['seen'][$printing][$this->page] = count($docs);
+        $state['seen'][$printing][$this->page] = count($allDocs);
         Cache::put($this->stateKey(), $state, now()->addDay());
 
         if ($this->page < $lastPage) {
@@ -196,13 +203,7 @@ class ImportCardsFromSwuApiJob implements ShouldQueue
         }
 
         // finite le pagine di questo stadio: originali (standard, poi ristampe) e infine varianti
-        if ($printing === self::PRINTING_STANDARD) {
-            $this->dispatchNext(1, self::PHASE_ORIGINALS, self::PRINTING_REPRINT);
-
-            return;
-        }
-
-        if ($printing === self::PRINTING_REPRINT) {
+        if ($this->phase === self::PHASE_ORIGINALS) {
             $this->dispatchNext(1, self::PHASE_VARIANTS, self::PRINTING_VARIANT);
 
             return;
@@ -441,6 +442,9 @@ class ImportCardsFromSwuApiJob implements ShouldQueue
         // si cancella il messaggio di avanzamento così il messaggio finale arriva come notifica
         $telegram->deleteMessage($chatId, $state['message_id']);
         $summary = "Scan completato: {$state['processed']} carte elaborate, {$newCount} nuove, {$errorCount} problemi.";
+        if ($state['processed'] === 0) {
+            $summary .= ' Attenzione: nessuna carta ricevuta dall\'API, controlla log e parametri (SWU_API_URL, SWU_PAGE_LIMIT).';
+        }
         $changed = (int) ($state['changed'] ?? 0);
         if ($changed > 0) {
             $summary .= " {$changed} carte già presenti hanno cambiato nome, rarità o testi.";

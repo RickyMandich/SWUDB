@@ -54,16 +54,15 @@ function swuPayload(array $other = [], int $totalPages = 1, array $leaders = [],
 }
 
 /**
- * Simula l'API per stadio (standard, ristampe, varianti) e risponde con un PNG finto a qualunque altro URL (immagini CDN).
- * Uno stadio non indicato risponde con elenchi vuoti.
+ * Simula l'API (filtro `all`: standard, ristampe e varianti nella stessa risposta) e risponde con un PNG finto a qualunque altro URL (immagini CDN).
+ * Una categoria non indicata non ha stampe.
  */
 function fakeSwuHttp(array $standard = [], array $variants = [], array $reprints = [], array $routes = []): void
 {
     Storage::fake('public');
     Http::fake($routes + [
-        SWU_URL.'printingType%5D=standard*' => Http::response(swuPayload($standard)),
-        SWU_URL.'printingType%5D=reprint*' => Http::response(swuPayload($reprints)),
-        SWU_URL.'printingType%5D=variant*' => Http::response(swuPayload($variants)),
+        // l'API vera accetta solo default e all: la risposta contiene tutte le stampe, è il job a dividerle per fase
+        SWU_URL.'printingType%5D=all*' => Http::response(swuPayload(array_merge($standard, $reprints, $variants))),
         '*' => Http::response('fake-image', 200, ['Content-Type' => 'image/png']),
     ]);
 }
@@ -95,31 +94,32 @@ it('crea le carte nuove ricevute dall\'API', function () {
 
 it('unisce i tre gruppi dell\'API e dura quanto il più lungo', function () {
     fakeSwuHttp(routes: [
-        SWU_URL.'printingType%5D=standard*' => Http::sequence()
+        SWU_URL.'printingType%5D=all*' => Http::sequence()
             ->push(swuPayload([swuDoc(2)], 1, [swuDoc(0)], [swuDoc(1)], leadersPages: 2))
-            ->push(swuPayload([], 1, [swuDocNumber(7)], [], leadersPages: 2)),
+            ->push(swuPayload([], 1, [swuDocNumber(7)], [], leadersPages: 2))
+            ->push(swuPayload()), // passata delle varianti
     ]);
     Mail::fake();
 
     runScan();
 
     expect(Card::count())->toBe(4);
-    expect(Http::recorded(fn ($request) => str_contains($request->url(), 'printingType%5D=standard')))->toHaveCount(2);
+    expect(Http::recorded(fn ($request) => str_contains($request->url(), 'printingType%5D=all')))->toHaveCount(3); // 2 pagine di originali + 1 di varianti
 });
 
-it('percorre standard, ristampe e varianti con ordine fisso e limite di pagina', function () {
+it('percorre originali e varianti con filtro all, ordine fisso e limite di pagina', function () {
     fakeSwuHttp([swuDoc(0)]);
     Mail::fake();
 
     runScan();
 
-    foreach (['standard', 'reprint', 'variant'] as $printing) {
-        Http::assertSent(fn ($request) => str_contains($request->url(), "printingType%5D={$printing}"));
-    }
-    Http::assertSent(fn ($request) => str_contains(urldecode($request->url()), 'sort=-set._order')
+    Http::assertSent(fn ($request) => str_contains($request->url(), 'printingType%5D=all')
+        && str_contains(urldecode($request->url()), 'sort=-set._order')
         && str_contains($request->url(), 'locale=it')
         && str_contains($request->url(), 'limit=34'));
-    expect(Http::recorded(fn ($request) => str_contains($request->url(), 'card-database')))->toHaveCount(3);
+    // una passata per le originali e una per le varianti: l'API non filtra per standard/reprint/variant (restituisce 0 carte)
+    expect(Http::recorded(fn ($request) => str_contains($request->url(), 'card-database')))->toHaveCount(2);
+    Http::assertNotSent(fn ($request) => str_contains($request->url(), 'printingType%5D=standard'));
 });
 
 it('registra un SystemError su dati malformati invece di fermare lo scan', function () {
@@ -201,8 +201,9 @@ it('riprende da una pagina con cards:scan --page', function () {
 
     Artisan::call('cards:scan', ['--page' => 2]);
 
-    Http::assertSent(fn ($request) => str_contains($request->url(), 'page=2') && str_contains($request->url(), 'printingType%5D=standard'));
-    Http::assertNotSent(fn ($request) => str_contains($request->url(), 'page=1&') && str_contains($request->url(), 'printingType%5D=standard'));
+    Http::assertSent(fn ($request) => str_contains($request->url(), 'page=2') && str_contains($request->url(), 'printingType%5D=all'));
+    // la prima richiesta è la pagina 2 (la fase varianti, dopo, riparte dalla 1)
+    expect(Http::recorded()->first()[0]->url())->toContain('page=2');
 });
 
 it('non avvia due scan insieme', function () {
@@ -345,7 +346,7 @@ it('la release_date non cambia nelle scansioni successive di una carta già pres
 });
 
 it('non accoda due volte la pagina successiva se la stessa pagina viene rielaborata', function () {
-    fakeSwuHttp(routes: [SWU_URL.'printingType%5D=standard*' => Http::response(swuPayload([swuDoc(0)], 3))]);
+    fakeSwuHttp(routes: [SWU_URL.'printingType%5D=all*' => Http::response(swuPayload([swuDoc(0)], 3))]);
     Queue::fake();
     Mail::fake();
 
@@ -363,7 +364,7 @@ it('aggiunge le carte nuove ai desideri solo di chi l\'ha chiesto, senza toccare
     $collector = User::factory()->create(['wish_new_cards' => 3, 'wish_new_leaders_bases' => 1]);
     $other = User::factory()->create();
     $variant = swuDoc(2, ['id' => 'variante-hyperspace-0001', 'legacyUid' => '8888888888', 'cardNumber' => 260,
-        'variantType' => ['slug' => 'hyperspace', 'name' => 'Hyperspace'], 'card' => ['defaultCardPrinting' => ['legacyUid' => '1027393252']]]);
+        'printingType' => ['slug' => 'variant'], 'variantType' => ['slug' => 'hyperspace', 'name' => 'Hyperspace'], 'card' => ['defaultCardPrinting' => ['legacyUid' => '1027393252']]]);
     fakeSwuHttp([swuDoc(0), swuDoc(2)], [$variant]);
     Mail::fake();
 
@@ -389,4 +390,12 @@ it('uno scan ripreso conta come nuove anche le carte salvate dallo scan interrot
 
     expect($collector->wishlistCards()->where('card_id', $saved->id)->value('quantity'))->toEqual(3)
         ->and(Cache::has(ImportCardsFromSwuApiJob::UNFINISHED_KEY))->toBeFalse();
+});
+
+it('si ferma con un errore chiaro se la risposta dell\'API ha una forma inattesa', function () {
+    Sleep::fake();
+    fakeSwuHttp(routes: [SWU_URL => Http::response(['data' => [], 'meta' => ['pagination' => []]])]);
+    Mail::fake();
+
+    expect(fn () => runScan())->toThrow(RuntimeException::class, 'risposta API inattesa, chiavi ricevute: data, meta');
 });

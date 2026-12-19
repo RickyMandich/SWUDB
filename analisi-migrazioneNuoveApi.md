@@ -14,7 +14,7 @@ Niente, se tutto va bene. Le carte già presenti restano le stesse (stessi id, s
 
 - Ogni elemento restituito è **una stampa** (una versione della carta, con il suo numero e il suo set), non "la carta con le sue varianti attaccate".
 - La risposta è divisa in tre elenchi: **leader**, **basi**, **tutte le altre**. Hanno la stessa pagina ma un numero di pagine diverso, quindi lo scan deve scorrere fino alla più lunga.
-- Si può chiedere il tipo di stampa: `standard` (originali, 2592), `reprint` (ristampe, 151), `variant` (varianti, 8002). `default` non va bene: esclude 137 stampe originali più vecchie.
+- Il filtro sul tipo di stampa funziona solo con `default` (2606, esclude 137 stampe originali più vecchie) e `all` (10.745). `standard`, `reprint` e `variant` compaiono nell'elenco dei filtri ma restituiscono 0 carte (verificato con `curl` il 2026-12-19, dopo che il primo scan in produzione aveva dato 0 carte). Si usa `all` e si dividono le stampe leggendo `printingType`: standard 2592, ristampe 151, varianti 8002.
 - Il vecchio codice carta (`cardUid`) c'è ancora e si chiama `legacyUid`: è quello che ci permette di riconoscere le carte già nel database. A volte perde lo zero iniziale, per questo lo si riporta sempre a 10 cifre.
 - Le carte nuove non hanno `legacyUid`: servono un identificativo nostro in più (`swu_id`, l'`id` della stampa) e, per il vecchio campo `cid`, le ultime 10 lettere dell'`id`.
 - I codici dei set non coincidono sempre con quelli che usavamo (le nostre promo `SOROP`, `SHDPR`...). **Le carte già nel database tengono la loro espansione**, perché dall'espansione dipende l'id della carta usato da mazzi, collezione e desideri. Le carte nuove usano il codice dell'API.
