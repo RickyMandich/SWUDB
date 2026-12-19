@@ -12,6 +12,7 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
@@ -62,6 +63,8 @@ class CardScanRun
             return;
         }
 
+        $this->increment('waiting', count($cards));
+
         Cache::lock($this->key('waiting-lock'), 30)->block(30, function () use ($cards) {
             Cache::put($this->key('waiting'), array_merge(Cache::get($this->key('waiting'), []), $cards), now()->addDay());
         });
@@ -75,6 +78,82 @@ class CardScanRun
 
             return $waiting;
         });
+    }
+
+    /** Seconds between two edits of the Telegram progress message: far below Telegram's limit (about 1 message per second per chat) */
+    public const PROGRESS_INTERVAL_SECONDS = 10;
+
+    /**
+     * Updates the Telegram progress message, at most once every PROGRESS_INTERVAL_SECONDS whatever the number of jobs
+     * (page, card and image jobs all call this: the throttle is one shared cache key, so Telegram sees one edit at a time).
+     * The text always changes (elapsed time), so Telegram never answers "message is not modified".
+     * Aggiorna il messaggio di avanzamento su Telegram, al massimo una volta ogni PROGRESS_INTERVAL_SECONDS qualunque sia
+     * il numero di job (pagina, carta e immagine lo chiamano tutti: il limite è una sola chiave in cache condivisa).
+     * Il testo cambia sempre (tempo trascorso), così Telegram non risponde mai "message is not modified".
+     */
+    public function reportProgress(): void
+    {
+        $state = $this->state();
+
+        if (! $state || empty($state['message_id'])) {
+            return;
+        }
+
+        if (! Cache::add($this->key('progress-throttle'), true, now()->addSeconds(self::PROGRESS_INTERVAL_SECONDS))) {
+            return;
+        }
+
+        $result = app(TelegramService::class)->editMessage(config('services.telegram.admin_chat_id'), $state['message_id'], $this->progressText($state));
+
+        // errore (limite di richieste, rete...): si smette di provare per un minuto invece di insistere
+        if (! $result->successful) {
+            Cache::put($this->key('progress-throttle'), true, now()->addMinute());
+        }
+    }
+
+    private function progressText(array $state): string
+    {
+        $totalPages = (int) ($state['total_pages'] ?? 0);
+        $pagesDone = $this->count('pages_done');
+        $pending = max(0, $this->count('pending'));
+        $waiting = $this->count('waiting');
+
+        if ($totalPages === 0 || $pagesDone < $totalPages) {
+            $phase = 'Scarico le pagine';
+        } elseif (Cache::has($this->key('variants-stage'))) {
+            $phase = 'Salvo le varianti rimaste in attesa dell\'originale';
+        } else {
+            $phase = 'Salvo le carte';
+        }
+
+        $elapsed = max(0, now()->diffInSeconds(Carbon::parse($state['run_started_at'] ?? $state['started_at']), true));
+        $lines = [
+            sprintf('Scan in corso da %d:%02d', intdiv((int) $elapsed, 60), (int) $elapsed % 60),
+            $phase,
+            "Pagine: {$pagesDone}/{$totalPages}",
+            "Carte: {$this->count('processed')} salvate, {$this->count('unchanged')} invariate",
+            "Da salvare: {$pending}".($waiting > 0 && ! Cache::has($this->key('variants-stage')) ? " (varianti in attesa dell'originale: {$waiting})" : ''),
+        ];
+
+        if ($queued = $this->queuedJobs()) {
+            $lines[] = "Job in coda: {$queued}";
+        }
+
+        return implode("\n", $lines);
+    }
+
+    /** Jobs still waiting in the scan queue (pages, cards, images): shows the scan is still working. Null if not countable */
+    private function queuedJobs(): ?int
+    {
+        if (config('queue.default') !== 'database') {
+            return null;
+        }
+
+        try {
+            return DB::table(config('queue.connections.database.table', 'jobs'))->where('queue', ImportCardsFromSwuApiJob::QUEUE)->count();
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     /** A card job is over (saved or failed): maybe the scan is over too / un job carta è finito */
