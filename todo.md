@@ -50,6 +50,8 @@
 | 40 | [Condivisione dei mazzi](todo/40-condivisioneMazzi.md) | 🔧 in corso |
 | 41 | [Passaggio alle nuove API](todo/41-nuoveApi.md) | 🔧 in corso |
 | 42 | [Scan veloce](todo/42-scanVeloce.md) | 🔧 in corso |
+| 43 | [Variante in primo piano](todo/43-variantiInPrimoPiano.md) | 🔧 in corso |
+| 44 | [Footer legale e font in locale](todo/44-footerLegale.md) | 🔧 in corso |
 | — | [Dark mode UI](todo/darkModeUi.md) | ✅ chiuso |
 
 ## Documentazione e infrastruttura trasversale

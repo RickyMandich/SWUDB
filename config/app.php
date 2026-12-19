@@ -16,6 +16,12 @@ return [
     'name' => env('APP_NAME', 'Laravel'),
 
     /*
+    | Versione del sito (mostrata nel footer). Viene da APP_VERSION in .env-overrides, aggiornato dagli script bash/*.sh.
+    */
+
+    'version' => env('APP_VERSION', 'dev'),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Environment
     |--------------------------------------------------------------------------

@@ -86,7 +86,7 @@
             </x-bladewind.card>
         @endif
 
-        <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+        <script src="{{ asset('vendor/bladewind/js/chart.js') }}"></script>
         <script>
             /**
              * Genera un pattern zebrato a strisce diagonali per carte multi-aspetto

@@ -8,8 +8,6 @@
 
     @include('layouts.meta')
 
-    <link rel="preconnect" href="https://fonts.bunny.net">
-    <link href="https://fonts.bunny.net/css?family=figtree:400,500,600&display=swap" rel="stylesheet" />
 
     @include('layouts.favicons')
 
@@ -46,6 +44,8 @@
         <main>
             {{ $slot }}
         </main>
+
+        <x-site-footer />
 
     </div>
 
