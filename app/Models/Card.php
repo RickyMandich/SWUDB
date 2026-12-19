@@ -47,6 +47,7 @@ class Card extends Model
         'expansion',
         'number',
         'cid',
+        'swu_id',
         'original_card_id',
         'variant_type',
         'variant_code',

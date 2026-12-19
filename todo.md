@@ -48,6 +48,7 @@
 | 38 | [Carte nuove nei desideri](todo/38-carteNuoveInWishlist.md) | ✅ chiuso |
 | 39 | [Tag dei mazzi](todo/39-tagMazzi.md) | 🔧 in corso |
 | 40 | [Condivisione dei mazzi](todo/40-condivisioneMazzi.md) | 🔧 in corso |
+| 41 | [Passaggio alle nuove API](todo/41-nuoveApi.md) | 🔧 in corso |
 | — | [Dark mode UI](todo/darkModeUi.md) | ✅ chiuso |
 
 ## Documentazione e infrastruttura trasversale

@@ -18,136 +18,168 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
 use Spatie\Permission\Models\Role;
 
-// Fixture minima ma fedele alla struttura reale confermata su test.json (Strapi: data[].attributes,
-// relazioni annidate come attributes.expansion.data.attributes.code). Un helper tipo cardFixture(['cardUid' => ...])
-// che parta da questo scheletro e sovrascriva solo i campi che cambiano evita di ripeterlo in ogni test.
+// Le stampe vengono da tests/Fixtures/swu-new-api.json (documenti veri della nuova API, vedi SwuCardMapperTest):
+// 0 leader SOR · 1 base IBH · 2 unità IC27 · 3 variante hyperspace (GG) · 4 variante weekly play (ASHWP) · 5 variante senza legacyUid (G26).
+// swuDoc() parte da una di queste e sovrascrive solo i campi che cambiano.
 
-/** Simula l'API SWU e risponde con un PNG finto a qualunque altro URL (immagini CDN). */
-function fakeSwuHttp(array $routes, array $variants = []): void
+const SWU_URL = 'back.starwarsunlimited.com/api/card-database/cards*';
+
+function swuDoc(int $index, array $overrides = []): array
 {
-    Storage::fake('public');
-    Http::fake([
-        'admin.starwarsunlimited.com/api/card-list*notNull*' => Http::response([
-            'data' => $variants,
-            'meta' => ['pagination' => ['pageCount' => $variants === [] ? 0 : 1]],
-        ]),
-    ] + $routes + ['*' => Http::response('fake-image', 200, ['Content-Type' => 'image/png'])]);
+    static $docs = null;
+    $docs ??= json_decode(file_get_contents(base_path('tests/Fixtures/swu-new-api.json')), true);
+
+    return array_replace_recursive($docs[$index], $overrides);
 }
-function fakeCardEntry(array $overrides = []): array
+
+/** Una stampa in più: id, legacyUid e numero propri, per riempire una pagina. */
+function swuDocNumber(int $number, array $overrides = []): array
 {
-    static $base = null;
+    return swuDoc(0, ['id' => sprintf('id%022d', $number), 'legacyUid' => sprintf('%010d', $number), 'cardNumber' => $number] + $overrides);
+}
 
-    if ($base === null) {
-        $json = Storage::disk('local')->get('api-example-result.json');
-        $all = json_decode($json, true);
-        $first = reset($all);           // primo URL come chiave
-        $base = $first['data'][0];     // prima card: Luke Skywalker (id 7)
-        $base['attributes']['publishedAt'] ??= '2025-01-01T00:00:00.000Z';
-    }
+function swuGroup(array $docs, int $totalPages = 1, ?int $totalDocs = null): array
+{
+    return ['docs' => $docs, 'totalDocs' => $totalDocs ?? count($docs), 'limit' => 34, 'totalPages' => $totalPages, 'page' => 1];
+}
 
-    return array_replace_recursive($base, $overrides);
+/** Risposta dell'API: tre gruppi, la stessa `page` ma pagine totali indipendenti. */
+function swuPayload(array $other = [], int $totalPages = 1, array $leaders = [], array $bases = [], int $leadersPages = 1, int $basesPages = 1): array
+{
+    return [
+        'leaders' => swuGroup($leaders, $leadersPages),
+        'bases' => swuGroup($bases, $basesPages),
+        'other' => swuGroup($other, $totalPages),
+    ];
 }
 
 /**
- * A variant entry: same skeleton as the original, with its own cardUid/number, the original it points to and its variant type
- * Una variante: stesso scheletro dell'originale, con cardUid e numero propri, l'originale a cui rimanda e il tipo di variante
+ * Simula l'API per stadio (standard, ristampe, varianti) e risponde con un PNG finto a qualunque altro URL (immagini CDN).
+ * Uno stadio non indicato risponde con elenchi vuoti.
  */
-function fakeVariantEntry(string $cid, int $number, string $originalUid, string $type, string $variantId): array
+function fakeSwuHttp(array $standard = [], array $variants = [], array $reprints = [], array $routes = []): void
 {
-    return fakeCardEntry(['attributes' => [
-        'cardUid' => $cid,
-        'cardNumber' => $number,
-        'variantOf' => ['data' => ['attributes' => ['cardUid' => $originalUid]]],
-        'variantTypes' => ['data' => [['attributes' => ['name' => $type, 'variantId' => $variantId]]]],
-    ]]);
+    Storage::fake('public');
+    Http::fake($routes + [
+        SWU_URL.'printingType%5D=standard*' => Http::response(swuPayload($standard)),
+        SWU_URL.'printingType%5D=reprint*' => Http::response(swuPayload($reprints)),
+        SWU_URL.'printingType%5D=variant*' => Http::response(swuPayload($variants)),
+        '*' => Http::response('fake-image', 200, ['Content-Type' => 'image/png']),
+    ]);
+}
+
+function runScan(): void
+{
+    (new ImportCardsFromSwuApiJob)->handle(app(TelegramService::class), app(CardImageDownloader::class));
 }
 
 it('crea le carte nuove ricevute dall\'API', function () {
-    fakeSwuHttp([
-        'admin.starwarsunlimited.com/api/card-list*' => Http::response([
-            'data' => [
-                fakeCardEntry(),
-                fakeCardEntry(['attributes' => ['cardUid' => '9999999999', 'cardNumber' => 6, 'title' => 'Leia Organa']]),
-            ],
-            'meta' => ['pagination' => ['pageCount' => 1]],
-        ]),
-    ]);
+    fakeSwuHttp([swuDoc(0), swuDoc(2)]);
     User::factory()->create();
     Mail::fake();
 
-    (new ImportCardsFromSwuApiJob)->handle(app(TelegramService::class), app(CardImageDownloader::class));
+    runScan();
 
-    expect(Card::count())->toBe(2);
+    $card = Card::where('cid', '8560666697')->firstOrFail();
+    expect(Card::count())->toBe(2)
+        ->and($card->swu_id)->toBe('6abba27c5c798b153098e22e')
+        ->and($card->id)->toBe('SOR1')
+        ->and($card->expansion)->toBe('SOR')
+        ->and($card->name)->toBe('Direttore Krennic')
+        ->and($card->aspects()->count())->toBe(2)
+        ->and($card->traits()->count())->toBe(2)
+        ->and($card->front_art_path)->not->toBeNull()
+        ->and(Expansion::where('expansion', 'IC27')->value('legal_date')->toDateString())->toBe('2026-11-20');
     Mail::assertQueued(NewCardsEmail::class);
 });
 
-it('pagina correttamente su piu\' pagine', function () {
-    fakeSwuHttp([
-        'admin.starwarsunlimited.com/api/card-list*' => Http::sequence()
-            ->push(['data' => [fakeCardEntry()], 'meta' => ['pagination' => ['pageCount' => 2]]])
-            ->push(['data' => [fakeCardEntry(['attributes' => ['cardUid' => '1111111111', 'cardNumber' => 12]])], 'meta' => ['pagination' => ['pageCount' => 2]]])
-            // consumato dalla richiesta della fase varianti (la risposta vera arriva da fakeSwuHttp, `*notNull*`)
-            ->push(['data' => [], 'meta' => ['pagination' => ['pageCount' => 0]]]),
+it('unisce i tre gruppi dell\'API e dura quanto il più lungo', function () {
+    fakeSwuHttp(routes: [
+        SWU_URL.'printingType%5D=standard*' => Http::sequence()
+            ->push(swuPayload([swuDoc(2)], 1, [swuDoc(0)], [swuDoc(1)], leadersPages: 2))
+            ->push(swuPayload([], 1, [swuDocNumber(7)], [], leadersPages: 2)),
     ]);
     Mail::fake();
 
-    (new ImportCardsFromSwuApiJob)->handle(app(TelegramService::class), app(CardImageDownloader::class));
+    runScan();
 
-    expect(Http::recorded(fn ($request) => str_contains($request->url(), 'card-list')))->toHaveCount(3); // 2 originali + 1 varianti
-    Http::assertSent(fn ($request) => str_contains(urldecode($request->url()), 'sort[0]=id:asc'));
-    expect(Card::count())->toBe(2);
+    expect(Card::count())->toBe(4);
+    expect(Http::recorded(fn ($request) => str_contains($request->url(), 'printingType%5D=standard')))->toHaveCount(2);
+});
+
+it('percorre standard, ristampe e varianti con ordine fisso e limite di pagina', function () {
+    fakeSwuHttp([swuDoc(0)]);
+    Mail::fake();
+
+    runScan();
+
+    foreach (['standard', 'reprint', 'variant'] as $printing) {
+        Http::assertSent(fn ($request) => str_contains($request->url(), "printingType%5D={$printing}"));
+    }
+    Http::assertSent(fn ($request) => str_contains(urldecode($request->url()), 'sort=-set._order')
+        && str_contains($request->url(), 'locale=it')
+        && str_contains($request->url(), 'limit=34'));
+    expect(Http::recorded(fn ($request) => str_contains($request->url(), 'card-database')))->toHaveCount(3);
 });
 
 it('registra un SystemError su dati malformati invece di fermare lo scan', function () {
-    fakeSwuHttp([
-        'admin.starwarsunlimited.com/api/card-list*' => Http::response([
-            'data' => [['id' => 1, 'attributes' => ['cardUid' => null /* campo obbligatorio mancante, forza l\'eccezione */]]],
-            'meta' => ['pagination' => ['pageCount' => 1]],
-        ]),
-    ]);
+    fakeSwuHttp([['id' => 'abc' /* senza set né carta: forza l'eccezione */], swuDoc(0)]);
     Mail::fake();
 
-    (new ImportCardsFromSwuApiJob)->handle(app(TelegramService::class), app(CardImageDownloader::class));
+    runScan();
 
-    expect(SystemError::count())->toBeGreaterThan(0);
+    expect(SystemError::count())->toBe(1)
+        ->and(Card::count())->toBe(1);
 });
 
 it('non manda la mail agli admin per una carta gia\' presente', function () {
     User::factory()->create()->assignRole(Role::findOrCreate('admin'));
-    Expansion::create(['expansion' => 'SOR', 'rotation' => '0']);
-    Card::create([
-        'cid' => '2579145458', 'expansion' => 'SOR', 'number' => 5,
-        'name' => 'Luke Skywalker', 'type' => 'Leader', 'rarity' => 'Speciale',
-    ]); // se la migration richiede altri campi non nullable, aggiungili qui
-    fakeSwuHttp([
-        'admin.starwarsunlimited.com/api/card-list*' => Http::response([
-            'data' => [fakeCardEntry()],
-            'meta' => ['pagination' => ['pageCount' => 1]],
-        ]),
-    ]);
+    makeCard(['cid' => '8560666697', 'number' => 1, 'name' => 'Direttore Krennic', 'type' => 'Leader']);
+    fakeSwuHttp([swuDoc(0)]);
     Mail::fake();
 
-    (new ImportCardsFromSwuApiJob)->handle(app(TelegramService::class), app(CardImageDownloader::class));
+    runScan();
 
     Mail::assertNotQueued(AdminScanReportEmail::class);
+    expect(Card::count())->toBe(1);
+});
+
+it('abbina la carta già presente tramite il vecchio cardUid e le assegna il nuovo id, senza cambiarle espansione', function () {
+    makeCard(['cid' => '8560666697', 'number' => 1, 'expansion' => 'SOR', 'name' => 'Vecchio nome']);
+    fakeSwuHttp([swuDoc(0, ['set' => ['code' => 'SORPR']])]);
+    Mail::fake();
+
+    runScan();
+
+    $card = Card::firstOrFail();
+    expect(Card::count())->toBe(1)
+        ->and($card->swu_id)->toBe('6abba27c5c798b153098e22e')
+        ->and($card->expansion)->toBe('SOR')
+        ->and($card->name)->toBe('Direttore Krennic');
+});
+
+it('tratta come stampa nuova un legacyUid già legato a un\'altra stampa', function () {
+    makeCard(['cid' => '8560666697', 'number' => 5, 'swu_id' => 'altra-stampa-gia-salvata']);
+    fakeSwuHttp([swuDoc(0)]);
+    Mail::fake();
+
+    runScan();
+
+    expect(Card::count())->toBe(2)
+        ->and(Card::where('swu_id', '6abba27c5c798b153098e22e')->value('cid'))->toBe(substr('6abba27c5c798b153098e22e', -10));
 });
 
 it('manda la mail agli admin quando una carta va in errore e il report si renderizza', function () {
     $admin = User::factory()->create();
     $admin->assignRole(Role::findOrCreate('admin'));
-    fakeSwuHttp([
-        'admin.starwarsunlimited.com/api/card-list*' => Http::response([
-            'data' => [['id' => 1, 'attributes' => ['cardUid' => null]]],
-            'meta' => ['pagination' => ['pageCount' => 1]],
-        ]),
-    ]);
+    fakeSwuHttp([['id' => 'abc']]);
     Mail::fake();
 
-    (new ImportCardsFromSwuApiJob)->handle(app(TelegramService::class), app(CardImageDownloader::class));
+    runScan();
 
     Mail::assertQueued(AdminScanReportEmail::class, fn ($mail) => $mail->hasTo($admin->email)
         && $mail->errors->first() instanceof SystemError);
-    expect((new AdminScanReportEmail(SystemError::all()))->render())->toContain('cardUid mancante nel payload');
+    expect((new AdminScanReportEmail(SystemError::all()))->render())->toContain('set mancante nel payload');
 });
 
 it('renderizza il report admin anche con errori senza chiave error nel contesto', function () {
@@ -164,40 +196,31 @@ it('renderizza il report admin anche con errori senza chiave error nel contesto'
 });
 
 it('riprende da una pagina con cards:scan --page', function () {
-    fakeSwuHttp([
-        'admin.starwarsunlimited.com/api/card-list*' => Http::response([
-            'data' => [fakeCardEntry()],
-            'meta' => ['pagination' => ['pageCount' => 2]],
-        ]),
-    ]);
+    fakeSwuHttp([swuDoc(0)]);
     Mail::fake();
 
     Artisan::call('cards:scan', ['--page' => 2]);
 
-    Http::assertSent(fn ($request) => str_contains(urldecode($request->url()), 'pagination[page]=2'));
-    Http::assertNotSent(fn ($request) => str_contains(urldecode($request->url()), '[$null]=true')
-        && str_contains(urldecode($request->url()), 'pagination[page]=1'));
+    Http::assertSent(fn ($request) => str_contains($request->url(), 'page=2') && str_contains($request->url(), 'printingType%5D=standard'));
+    Http::assertNotSent(fn ($request) => str_contains($request->url(), 'page=1&') && str_contains($request->url(), 'printingType%5D=standard'));
 });
 
 it('non avvia due scan insieme', function () {
-    fakeSwuHttp([]);
+    fakeSwuHttp();
     Cache::put(ImportCardsFromSwuApiJob::LOCK_KEY, 'un-altro-scan', now()->addHour());
 
-    (new ImportCardsFromSwuApiJob)->handle(app(TelegramService::class), app(CardImageDownloader::class));
+    runScan();
 
     expect(Card::count())->toBe(0);
-    Http::assertNotSent(fn ($request) => str_contains($request->url(), 'card-list'));
+    Http::assertNotSent(fn ($request) => str_contains($request->url(), 'card-database'));
 });
 
 it('lancia un errore se l\'API risponde con un 5xx invece di chiudere lo scan', function () {
     Sleep::fake();
-    fakeSwuHttp([
-        'admin.starwarsunlimited.com/api/card-list*' => Http::response('Bad Gateway', 502),
-    ]);
+    fakeSwuHttp(routes: [SWU_URL => Http::response('Bad Gateway', 502)]);
     Mail::fake();
 
-    expect(fn () => (new ImportCardsFromSwuApiJob)->handle(app(TelegramService::class), app(CardImageDownloader::class)))
-        ->toThrow(RuntimeException::class, 'richiesta API fallita (502)');
+    expect(fn () => runScan())->toThrow(RuntimeException::class, 'richiesta API fallita (502)');
 });
 
 it('failed() salva un SystemError con la pagina e libera il lock', function () {
@@ -212,16 +235,10 @@ it('failed() salva un SystemError con la pagina e libera il lock', function () {
 
 it('limita l\'elenco delle carte nella mail ma ne riporta il totale', function () {
     User::factory()->create();
-    $entries = collect(range(1, 105))->map(fn ($i) => fakeCardEntry(['attributes' => ['cardUid' => "uid{$i}", 'cardNumber' => $i]]))->all();
-    fakeSwuHttp([
-        'admin.starwarsunlimited.com/api/card-list*' => Http::response([
-            'data' => $entries,
-            'meta' => ['pagination' => ['pageCount' => 1]],
-        ]),
-    ]);
+    fakeSwuHttp(collect(range(1, 105))->map(fn ($i) => swuDocNumber($i))->all());
     Mail::fake();
 
-    (new ImportCardsFromSwuApiJob)->handle(app(TelegramService::class), app(CardImageDownloader::class));
+    runScan();
 
     Mail::assertQueued(NewCardsEmail::class, fn ($mail) => $mail->newCards->count() === ImportCardsFromSwuApiJob::EMAIL_CARDS_LIMIT
         && $mail->total === 105);
@@ -229,20 +246,16 @@ it('limita l\'elenco delle carte nella mail ma ne riporta il totale', function (
 
 it('una seconda scansione non segnala come nuove le carte già importate', function () {
     User::factory()->create();
-    fakeSwuHttp([
-        'admin.starwarsunlimited.com/api/card-list*' => Http::response([
-            'data' => [fakeCardEntry()],
-            'meta' => ['pagination' => ['pageCount' => 1]],
-        ]),
-    ]);
+    fakeSwuHttp([swuDoc(0)]);
     Mail::fake();
-    (new ImportCardsFromSwuApiJob)->handle(app(TelegramService::class), app(CardImageDownloader::class));
+    runScan();
 
     $this->travel(2)->minutes(); // created_at ha la precisione dei secondi
     Mail::fake();              // azzera le mail registrate dal primo scan
-    (new ImportCardsFromSwuApiJob)->handle(app(TelegramService::class), app(CardImageDownloader::class));
+    runScan();
 
     Mail::assertNotQueued(NewCardsEmail::class);
+    expect(Card::count())->toBe(1);
 });
 
 it('mostra nel report admin quanti errori ci sono oltre a quelli elencati', function () {
@@ -253,30 +266,41 @@ it('mostra nel report admin quanti errori ci sono oltre a quelli elencati', func
     expect($html)->toContain('7 errori')->toContain('Gestione errori');
 });
 
-it('assegna le promo dei primi set alle sottoespansioni stile swudb', function () {
-    fakeSwuHttp(
-        ['admin.starwarsunlimited.com/api/card-list*' => Http::response([
-            'data' => [fakeCardEntry()], // originale SOR
-            'meta' => ['pagination' => ['pageCount' => 1]],
-        ])],
-        [
-            fakeVariantEntry('v-pr', 2, originalUid: '2579145458', type: 'Promo Prerelease', variantId: '04'),
-            fakeVariantEntry('v-op', 2, originalUid: '2579145458', type: 'Weekly Play', variantId: '60'),
-            fakeVariantEntry('v-sh', 2, originalUid: '2579145458', type: 'Store Showdown', variantId: '41'),
-        ]
-    );
+it('importa le varianti legandole all\'originale e creando il set promo sotto il suo set principale', function () {
+    Expansion::create(['expansion' => 'ASH', 'rotation' => '1']);
+    $original = makeCard(['cid' => '0694894752', 'expansion' => 'ASH']);
+    fakeSwuHttp(variants: [swuDoc(4)]);
     Mail::fake();
 
-    (new ImportCardsFromSwuApiJob)->handle(app(TelegramService::class), app(CardImageDownloader::class));
+    runScan();
 
-    $pr = Card::where('cid', 'v-pr')->firstOrFail();
-    $op = Card::where('cid', 'v-op')->firstOrFail();
-    $sh = Card::where('cid', 'v-sh')->firstOrFail();
+    $variant = Card::where('cid', '2851839336')->firstOrFail();
+    expect($variant->original_card_id)->toBe($original->id)
+        ->and($variant->variant_code)->toBe('weekly-play')
+        ->and($variant->expansion)->toBe('ASHWP')
+        ->and($variant->id)->toBe('ASHWP1-2851839336')
+        ->and(Expansion::where('expansion', 'ASHWP')->value('group_main_expansion'))->toBe('ASH');
+});
 
-    expect($pr->expansion)->toBe('SORPR')
-        ->and($op->expansion)->toBe('SOROP')
-        ->and($sh->expansion)->toBe('SORSH')
-        ->and(Expansion::where('expansion', 'SOROP')->value('group_main_expansion'))->toBe('SOR');
+it('una variante senza originale viene segnalata e non salvata', function () {
+    fakeSwuHttp(variants: [swuDoc(3)]);
+    Mail::fake();
+
+    runScan();
+
+    expect(Card::count())->toBe(0)
+        ->and(SystemError::where('message', 'like', '%2537094666%')->exists())->toBeTrue();
+});
+
+it('salta le immagini delle varianti se disattivate', function () {
+    config(['services.swu.variant_images' => false]);
+    makeCard(['cid' => '0694894752', 'expansion' => 'ASH']);
+    fakeSwuHttp(variants: [swuDoc(4)]);
+    Mail::fake();
+
+    runScan();
+
+    expect(Card::where('cid', '2851839336')->value('front_art_path'))->toBeNull();
 });
 
 it('cards:scan --phase=variants accoda la fase varianti', function () {
@@ -284,7 +308,7 @@ it('cards:scan --phase=variants accoda la fase varianti', function () {
 
     Artisan::call('cards:scan', ['--phase' => 'variants']);
 
-    Queue::assertPushed(ImportCardsFromSwuApiJob::class, fn ($job) => $job->phase === ImportCardsFromSwuApiJob::PHASE_VARIANTS && $job->page === 1);
+    Queue::assertPushed(ImportCardsFromSwuApiJob::class, fn ($job) => $job->phase === ImportCardsFromSwuApiJob::PHASE_VARIANTS && $job->page === 1 && $job->printing() === 'variant');
 });
 
 it('cards:scan rifiuta una fase sconosciuta', function () {
@@ -295,29 +319,25 @@ it('cards:scan rifiuta una fase sconosciuta', function () {
     Queue::assertNothingPushed();
 });
 
-it('un job in coda serializzato prima del piano 14 riparte dalla fase originali', function () {
+it('un job in coda serializzato prima dei piani 14 e 41 riparte dalla fase originali, stampe standard', function () {
     $job = (new ReflectionClass(ImportCardsFromSwuApiJob::class))->newInstanceWithoutConstructor();
 
-    expect($job->phase)->toBe(ImportCardsFromSwuApiJob::PHASE_ORIGINALS);
+    expect($job->phase)->toBe(ImportCardsFromSwuApiJob::PHASE_ORIGINALS)
+        ->and($job->printing())->toBe('standard');
 });
 
 it('la release_date non cambia nelle scansioni successive di una carta già presente', function () {
-    fakeSwuHttp([
-        'admin.starwarsunlimited.com/api/card-list*' => Http::response([
-            'data' => [fakeCardEntry()],
-            'meta' => ['pagination' => ['pageCount' => 1]],
-        ]),
-    ]);
+    fakeSwuHttp([swuDoc(0)]);
     Mail::fake();
 
     // release_date = data di inserimento nel sito: scritta solo quando la carta nasce
     $this->travelTo(now()->subDays(10));
-    (new ImportCardsFromSwuApiJob)->handle(app(TelegramService::class), app(CardImageDownloader::class));
+    runScan();
     $firstDate = Card::firstOrFail()->release_date->toDateString();
     expect($firstDate)->toBe(now()->toDateString());
 
     $this->travelBack();
-    (new ImportCardsFromSwuApiJob)->handle(app(TelegramService::class), app(CardImageDownloader::class));
+    runScan();
 
     expect(Card::count())->toBe(1)
         ->and(Card::firstOrFail()->release_date->toDateString())->toBe($firstDate)
@@ -325,12 +345,7 @@ it('la release_date non cambia nelle scansioni successive di una carta già pres
 });
 
 it('non accoda due volte la pagina successiva se la stessa pagina viene rielaborata', function () {
-    fakeSwuHttp([
-        'admin.starwarsunlimited.com/api/card-list*' => Http::response([
-            'data' => [fakeCardEntry()],
-            'meta' => ['pagination' => ['pageCount' => 3]],
-        ]),
-    ]);
+    fakeSwuHttp(routes: [SWU_URL.'printingType%5D=standard*' => Http::response(swuPayload([swuDoc(0)], 3))]);
     Queue::fake();
     Mail::fake();
 
@@ -347,18 +362,13 @@ it('non accoda due volte la pagina successiva se la stessa pagina viene rielabor
 it('aggiunge le carte nuove ai desideri solo di chi l\'ha chiesto, senza toccare quelli esistenti', function () {
     $collector = User::factory()->create(['wish_new_cards' => 3, 'wish_new_leaders_bases' => 1]);
     $other = User::factory()->create();
-    $unit = ['data' => ['attributes' => ['name' => 'Unità']]];
-    fakeSwuHttp(
-        ['admin.starwarsunlimited.com/api/card-list*' => Http::response([
-            'data' => [fakeCardEntry(), fakeCardEntry(['attributes' => ['cardUid' => '9999999999', 'cardNumber' => 6, 'type' => $unit]])],
-            'meta' => ['pagination' => ['pageCount' => 1]],
-        ])],
-        [fakeVariantEntry('8888888888', 260, '9999999999', 'Hyperspace', '02')],
-    );
+    $variant = swuDoc(2, ['id' => 'variante-hyperspace-0001', 'legacyUid' => '8888888888', 'cardNumber' => 260,
+        'variantType' => ['slug' => 'hyperspace', 'name' => 'Hyperspace'], 'card' => ['defaultCardPrinting' => ['legacyUid' => '1027393252']]]);
+    fakeSwuHttp([swuDoc(0), swuDoc(2)], [$variant]);
     Mail::fake();
 
-    (new ImportCardsFromSwuApiJob)->handle(app(TelegramService::class), app(CardImageDownloader::class));
-    // nel test la coda è sincrona: la fase varianti e la chiusura dello scan sono già avvenute
+    runScan();
+    // nel test la coda è sincrona: ristampe, varianti e chiusura dello scan sono già avvenute
 
     $byType = $collector->wishlistCards()->with('card')->get()->mapWithKeys(fn ($wish) => [$wish->card->type => $wish->quantity]);
     expect($byType->all())->toEqual(['Leader' => 1, 'Unità' => 3])
@@ -372,13 +382,10 @@ it('uno scan ripreso conta come nuove anche le carte salvate dallo scan interrot
     Cache::forever(ImportCardsFromSwuApiJob::UNFINISHED_KEY, now()->subHour()->toIso8601String());
     $saved = makeCard();
     $saved->forceFill(['created_at' => now()->subMinutes(30)])->save();
-    fakeSwuHttp(['admin.starwarsunlimited.com/api/card-list*' => Http::response([
-        'data' => [fakeCardEntry()],
-        'meta' => ['pagination' => ['pageCount' => 1]],
-    ])]);
+    fakeSwuHttp([swuDoc(0)]);
     Mail::fake();
 
-    (new ImportCardsFromSwuApiJob)->handle(app(TelegramService::class), app(CardImageDownloader::class));
+    runScan();
 
     expect($collector->wishlistCards()->where('card_id', $saved->id)->value('quantity'))->toEqual(3)
         ->and(Cache::has(ImportCardsFromSwuApiJob::UNFINISHED_KEY))->toBeFalse();

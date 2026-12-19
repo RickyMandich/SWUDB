@@ -11,6 +11,7 @@ use App\Models\Expansion;
 use App\Models\SystemError;
 use App\Models\User;
 use App\Services\CardImageDownloader;
+use App\Services\SwuCardMapper;
 use App\Services\TelegramService;
 use App\Services\WishlistFiller;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -26,22 +27,45 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 
 /**
- * Imports ONE page of the official card list, then queues itself for the next page
- * (the last page also sends the final notifications). Memory stays flat: no job holds more than PAGE_SIZE (100) cards.
- * Importa UNA pagina dell'elenco carte ufficiale e poi accoda sé stesso per la successiva
- * (l'ultima pagina manda anche le notifiche finali). La memoria resta piatta: nessun job tiene più di PAGE_SIZE (100) carte.
+ * Imports ONE page of the official card database (back.starwarsunlimited.com: three groups, leaders / bases / other,
+ * each with its own pagination, one element per printing), then queues itself for the next page
+ * (the last page also sends the final notifications). Memory stays flat: no job holds more than 3 x SWU_PAGE_LIMIT printings.
+ * Importa UNA pagina del database carte ufficiale (back.starwarsunlimited.com: tre gruppi, leader / basi / altre,
+ * ognuno con la sua paginazione, un elemento per stampa) e poi accoda sé stesso per la successiva
+ * (l'ultima pagina manda anche le notifiche finali). La memoria resta piatta: nessun job tiene più di 3 x SWU_PAGE_LIMIT stampe.
+ *
+ * Stages / Stadi: originals (standard, then reprint) → variants (variant).
  */
 class ImportCardsFromSwuApiJob implements ShouldQueue
 {
     use InteractsWithQueue, Queueable, SerializesModels;
 
-    public const API_URL = 'https://admin.starwarsunlimited.com/api/card-list';
+    public const DEFAULT_API_URL = 'https://back.starwarsunlimited.com/api/card-database/cards';
+
+    /** Per group: a page holds up to 3 times this many printings (leaders + bases + other). */
+    public const DEFAULT_PAGE_LIMIT = 34;
+
+    public const DEFAULT_SORT = '-set._order';
 
     public const PHASE_ORIGINALS = 'originals';
 
     public const PHASE_VARIANTS = 'variants';
 
-    public const PAGE_SIZE = 100;
+    public const PRINTING_STANDARD = 'standard';
+
+    public const PRINTING_REPRINT = 'reprint';
+
+    public const PRINTING_VARIANT = 'variant';
+
+    /** Colori di partenza degli aspetti che mancano (quelli già a DB non si toccano). */
+    private const ASPECT_COLORS = [
+        'vigilance' => '#4073d4',
+        'heroism' => '#ffffff',
+        'aggression' => '#d30808',
+        'villainy' => '#000000',
+        'command' => '#0b992d',
+        'cunning' => '#eb9f1c',
+    ];
 
     /** Chiave del lock: contiene il runId dello scan in corso. */
     public const LOCK_KEY = 'cards-import:running';
@@ -74,11 +98,20 @@ class ImportCardsFromSwuApiJob implements ShouldQueue
     /** Il default permette ai job messi in coda prima del piano 14 di ripartire come "originals" */
     public string $phase = self::PHASE_ORIGINALS;
 
-    public function __construct(public int $page = 1, ?string $runId = null, string $phase = self::PHASE_ORIGINALS)
+    /** Tipo di stampa chiesto all'API; null (job in coda prima del piano 41) = quello di default della fase. */
+    public ?string $printing = null;
+
+    public function __construct(public int $page = 1, ?string $runId = null, string $phase = self::PHASE_ORIGINALS, ?string $printing = null)
     {
         $this->phase = $phase;
+        $this->printing = $printing;
         $this->startsRun = $runId === null;
         $this->runId = $runId ?? (string) Str::uuid();
+    }
+
+    public function printing(): string
+    {
+        return $this->printing ?? ($this->phase === self::PHASE_VARIANTS ? self::PRINTING_VARIANT : self::PRINTING_STANDARD);
     }
 
     public function handle(TelegramService $telegram, CardImageDownloader $imageDownloader): void
@@ -110,28 +143,13 @@ class ImportCardsFromSwuApiJob implements ShouldQueue
             }
         }
 
-        $variantFilter = $this->phase === self::PHASE_VARIANTS ? '$notNull' : '$null';
-
-        $response = Http::timeout(30)->retry(3, 2000, throw: false)->get(self::API_URL, [
+        $printing = $this->printing();
+        $response = Http::timeout(60)->retry(3, 2000, throw: false)->get(config('services.swu.api_url', self::DEFAULT_API_URL), [
             'locale' => 'it',
-            "filters[variantOf][id][{$variantFilter}]" => 'true',
-            'fields' => [
-                'cardUid',
-                'cardNumber',
-                'title',
-                'subtitle',
-                'unique',
-                'cost',
-                'hp',
-                'power',
-                'textStyled',
-                'deployBoxStyled',
-                'artist',
-                'publishedAt',
-            ],
-            'sort[0]' => 'id:asc', // ordine fisso: senza, tra una pagina e l'altra una carta può saltare o ripetersi
-            'pagination[page]' => $this->page,
-            'pagination[pageSize]' => self::PAGE_SIZE,
+            'page' => $this->page,
+            'limit' => (int) config('services.swu.page_limit', self::DEFAULT_PAGE_LIMIT),
+            'sort' => config('services.swu.sort', self::DEFAULT_SORT), // ordine fisso: senza, tra una pagina e l'altra una carta può saltare o ripetersi
+            'filters[printingType]' => $printing,
         ]);
 
         if ($response->failed()) {
@@ -139,36 +157,53 @@ class ImportCardsFromSwuApiJob implements ShouldQueue
             throw new \RuntimeException("Pagina {$this->page}: richiesta API fallita ({$response->status()})");
         }
 
-        $payload = $response->json();
-        $lastPage = (int) ($payload['meta']['pagination']['pageCount'] ?? $this->page);
+        $payload = $response->json() ?? [];
+        $groups = array_map(fn (string $group) => (array) ($payload[$group] ?? []), ['leaders', 'bases', 'other']);
+        // le tre liste hanno la stessa `page` ma un numero di pagine diverso: lo scan dura quanto la più lunga
+        $lastPage = max(1, ...array_map(fn (array $group) => (int) ($group['totalPages'] ?? 0), $groups));
         $latestRotation = Expansion::max('rotation') ?? '0';
+        $docs = array_merge(...array_map(fn (array $group) => $group['docs'] ?? [], $groups));
 
-        $telegram->editMessage($chatId, $state['message_id'], "Scan in corso: pagina {$this->page}/{$lastPage} - Fase {$this->phase}");
+        $telegram->editMessage($chatId, $state['message_id'], "Scan in corso: pagina {$this->page}/{$lastPage} - Fase {$this->phase} ({$printing})");
 
+        $mapper = new SwuCardMapper;
         $processed = 0;
-        foreach ($payload['data'] ?? [] as $cardEntry) {
-            if ($this->processCard($cardEntry['attributes'] ?? [], $latestRotation, $imageDownloader)) {
+        $changed = 0;
+        foreach ($docs as $doc) {
+            $result = $this->processCard($doc, $mapper, $latestRotation, $imageDownloader);
+            if ($result !== null) {
                 $processed++;
+                $changed += $result ? 1 : 0;
             }
         }
 
-        Log::info("Scan {$this->runId}: pagina {$this->page}/{$lastPage} - Fase {$this->phase} elaborata", [
+        Log::info("Scan {$this->runId}: pagina {$this->page}/{$lastPage} - Fase {$this->phase} ({$printing}) elaborata", [
             'carte' => $processed,
             'memoria_picco_mb' => round(memory_get_peak_usage(true) / 1048576, 1),
         ]);
 
         $state['processed'] += $processed;
+        $state['changed'] = ($state['changed'] ?? 0) + $changed;
+        // per stadio e per pagina (non un totale che cresce): una pagina rielaborata non conta due volte
+        $state['expected'][$printing] = array_sum(array_map(fn (array $group) => (int) ($group['totalDocs'] ?? 0), $groups));
+        $state['seen'][$printing][$this->page] = count($docs);
         Cache::put($this->stateKey(), $state, now()->addDay());
 
         if ($this->page < $lastPage) {
-            $this->dispatchNext($this->page + 1, $this->phase);
+            $this->dispatchNext($this->page + 1, $this->phase, $printing);
 
             return;
         }
 
-        if ($this->phase === self::PHASE_ORIGINALS) {
-            // Finiti gli originali: parte la fase varianti dalla pagina 1
-            $this->dispatchNext(1, self::PHASE_VARIANTS);
+        // finite le pagine di questo stadio: originali (standard, poi ristampe) e infine varianti
+        if ($printing === self::PRINTING_STANDARD) {
+            $this->dispatchNext(1, self::PHASE_ORIGINALS, self::PRINTING_REPRINT);
+
+            return;
+        }
+
+        if ($printing === self::PRINTING_REPRINT) {
+            $this->dispatchNext(1, self::PHASE_VARIANTS, self::PRINTING_VARIANT);
 
             return;
         }
@@ -202,123 +237,143 @@ class ImportCardsFromSwuApiJob implements ShouldQueue
     }
 
     /**
-     * Imports a single card. Returns false (after saving a SystemError) if the card could not be processed.
-     * Importa una carta. Ritorna false (dopo aver salvato un SystemError) se la carta non si è potuta elaborare.
+     * Imports a single printing. Returns null (after saving a SystemError) if it could not be processed,
+     * otherwise whether an already existing card changed name, subtitle, rarity or texts.
+     * Importa una stampa. Ritorna null (dopo aver salvato un SystemError) se non si è potuta elaborare,
+     * altrimenti se una carta già presente ha cambiato nome, sottotitolo, rarità o testi.
      */
-    private function processCard(array $cardData, string $latestRotation, CardImageDownloader $imageDownloader): bool
+    private function processCard(array $doc, SwuCardMapper $mapper, string $latestRotation, CardImageDownloader $imageDownloader): ?bool
     {
-        $cid = $cardData['cardUid'] ?? null;
+        $data = $mapper->map($doc);
+        $cid = $data['cid'];
         $card = null;
 
         try {
             if (! $cid) {
-                throw new \RuntimeException('cardUid mancante nel payload');
+                throw new \RuntimeException('identificativo (legacyUid o id) mancante nel payload');
             }
 
-            $expansionCode = $this->resolveExpansionCode($cardData);
-            $this->createExpansionIfMissing($expansionCode, $cardData['expansion']['data']['attributes'] ?? null, $latestRotation);
+            if (! $data['set']['code']) {
+                throw new \RuntimeException('set mancante nel payload');
+            }
+
+            // Prima l'id nuovo, poi il vecchio cardUid (legacyUid): così le carte già a DB non si duplicano
+            $card = $data['swu_id'] ? Card::where('swu_id', $data['swu_id'])->first() : null;
+            $card ??= Card::where('cid', $cid)->first();
+
+            // stesso legacyUid ma già legato a un'altra stampa: è una stampa diversa, non la stessa carta
+            if ($card && $card->swu_id && $card->swu_id !== $data['swu_id']) {
+                $card = null;
+                $cid = substr((string) $data['swu_id'], -10);
+            }
+
+            $card ??= new Card;
+            $isNew = ! $card->exists;
+
+            // l'espansione resta quella che la carta ha già: dal suo codice dipende l'id della carta (mazzi, collezione, desideri)
+            $expansionCode = $isNew ? $data['set']['code'] : $card->expansion;
+            if ($isNew) {
+                $this->createExpansionIfMissing($expansionCode, $data['set'], $latestRotation);
+            }
 
             $variantAttributes = [];
             if ($this->phase === self::PHASE_VARIANTS) {
-                $vType = $cardData['variantTypes']['data'][0]['attributes']['name'] ?? null;
-                $vCode = $cardData['variantTypes']['data'][0]['attributes']['variantId'] ?? null;
-
-                // Fallback per foil senza variantTypes nominale (es. Mina Bonteri)
-                if (! $vType && ! empty($cardData['hasFoil'])) {
-                    $vType = 'Foil';
-                }
-
                 $variantAttributes = [
-                    'original_card_id' => $this->resolveOriginalCardId($cardData),
-                    'variant_type' => $vType,
-                    'variant_code' => $vCode,
+                    'original_card_id' => $this->resolveOriginalCardId($data),
+                    'variant_type' => $data['variant_type'],
+                    'variant_code' => $data['variant_code'],
                 ];
             }
 
             // firstOrNew + fill (e non updateOrCreate): release_date è la data di inserimento nel sito,
             // si scrive solo quando la carta nasce e non cambia nelle riscansioni successive.
-            $card = Card::firstOrNew(['cid' => $cid]);
             $card->fill(
-                $variantAttributes + [
+                $variantAttributes + ($isNew ? ['cid' => $cid] : []) + [
+                    'swu_id' => $data['swu_id'],
                     'expansion' => $expansionCode,
-                    'number' => $cardData['cardNumber'],
-                    'unique_card' => $cardData['unique'] ?? false,
-                    'name' => $cardData['title'],
-                    'title' => $cardData['subtitle'] ?? null,
-                    'type' => $cardData['type']['data']['attributes']['name'] ?? null,
-                    'rarity' => $cardData['rarity']['data']['attributes']['name'] ?? null,
-                    'cost' => $cardData['cost'] ?? null,
-                    'health' => $cardData['hp'] ?? null,
-                    'power' => $cardData['power'] ?? null,
-                    'text' => $cardData['textStyled'] ?? null,
-                    'deploy_text' => $cardData['deployBoxStyled'] ?? null,
-                    'arena' => $cardData['arenas']['data'][0]['attributes']['name'] ?? null,
-                    'artist' => $cardData['artist'] ?? null,
-                    'max_copies' => $cardData['cardNumber'] == 256 && $expansionCode == 'JTL' ? 15 : null,
+                    'number' => $data['number'],
+                    'unique_card' => $data['unique_card'],
+                    'name' => $data['name'],
+                    'title' => $data['title'],
+                    'type' => $data['type'],
+                    'rarity' => $data['rarity'],
+                    'cost' => $data['cost'],
+                    'health' => $data['health'],
+                    'power' => $data['power'],
+                    'text' => $data['text'],
+                    'deploy_text' => $data['deploy_text'],
+                    'arena' => $data['arena'],
+                    'artist' => $data['artist'] ?? $card->artist,
+                    'max_copies' => $data['number'] == 256 && $expansionCode == 'JTL' ? 15 : null,
                 ]
             );
-            if (! $card->exists) {
+            if ($isNew) {
                 $card->release_date = Carbon::now()->toDateString();
             }
+            $changed = ! $isNew && $card->isDirty(['name', 'title', 'rarity', 'text', 'deploy_text']);
             $card->save();
 
-            $this->syncAspectsAndTraits($card, $cardData);
-            $this->downloadImages($card, $cardData, $imageDownloader);
+            $this->syncAspectsAndTraits($card, $data);
+            $this->downloadImages($card, $data, $imageDownloader);
 
             Log::debug("Carta {$cid} ({$card->id}) elaborata");
 
-            return true;
+            return $changed;
         } catch (\Throwable $e) {
             SystemError::create([
                 'source' => self::class,
-                'message' => 'Errore su carta '.($cid ?? '(senza cardUid)').' ('.($card?->expansion ?? 'Espansione Mancante').'-'.($card?->number ?? 'Numero Mancante').')',
+                'message' => 'Errore su carta '.($cid ?? '(senza identificativo)').' ('.($card?->expansion ?? $data['set']['code'] ?? 'Espansione Mancante').'-'.($card?->number ?? $data['number'] ?? 'Numero Mancante').')',
                 'stack_trace' => $e->getTraceAsString(),
                 'context' => [
                     'error_message' => $e->getMessage(),
                     'error_line' => $e->getLine(),
                     'error_code' => $e->getCode(),
                     'error_file' => $e->getFile(),
-                    'raw' => $cardData,
+                    'raw' => $doc,
                 ],
             ]);
             Log::warning("Errore nell'elaborazione della carta {$cid}: {$e->getMessage()}");
 
-            return false;
+            return null;
         }
     }
 
-    private function createExpansionIfMissing(string $expansionCode, ?array $rawExpansionData, string $latestRotation): void
+    private function createExpansionIfMissing(string $expansionCode, array $set, string $latestRotation): void
     {
         if (! Expansion::where('expansion', $expansionCode)->exists()) {
-            // Se è un child set (es. SOROP, TSOR, JTLP), individua il core set genitore
+            // Se è un child set (es. SOROP, HMWWP, TSOR, JTLP), individua il core set genitore
             $mainExpansion = null;
             if (preg_match('/^(T)?(SOR|SHD|TWI|JTL|LOF|SEC|LAW|HMW|ASH)/', $expansionCode, $m)) {
                 $mainExpansion = $m[2];
             }
 
+            // il genitore deve esistere già (chiave esterna su se stessa); il set principale stesso può riferirsi a sé
+            if ($mainExpansion !== null && $mainExpansion !== $expansionCode && ! Expansion::where('expansion', $mainExpansion)->exists()) {
+                $mainExpansion = null;
+            }
+
             Expansion::create([
                 'expansion' => $expansionCode,
                 'rotation' => $latestRotation,
-                'legal_date' => $rawExpansionData['publishedAt'] ?? now()->toDateString(),
+                'legal_date' => $set['release_date'] ?? now()->toDateString(),
                 'confirmed' => false,
                 'group_main_expansion' => $mainExpansion,
             ]);
         }
     }
 
-    private function syncAspectsAndTraits(Card $card, array $cardData): void
+    private function syncAspectsAndTraits(Card $card, array $data): void
     {
-        $aspectIds = collect($cardData['aspects']['data'] ?? [])
+        $aspectIds = collect($data['aspects'])
             ->values()
-            ->mapWithKeys(function ($aspectEntry, $index) {
-                $attr = $aspectEntry['attributes'];
-
-                $id = Aspect::updateOrCreate(
-                    ['name' => $attr['name']],
+            ->mapWithKeys(function ($aspectData, $index) {
+                // firstOrCreate e non updateOrCreate: la nuova API non dà colore né ordine, quelli già a DB non si toccano
+                $id = Aspect::firstOrCreate(
+                    ['name' => $aspectData['name']],
                     [
-                        'color' => $attr['color'] ?? null,
-                        'order' => $attr['sortValue'] ?? Aspect::max('order') + 1,
-                        'slug' => Str::slug($attr['englishName'] ?? $attr['name']),
+                        'color' => self::ASPECT_COLORS[$aspectData['slug'] ?? ''] ?? '#808080',
+                        'order' => (Aspect::max('order') ?? 0) + 1,
+                        'slug' => Str::slug($aspectData['slug'] ?? $aspectData['name']),
                     ]
                 )->id;
 
@@ -327,32 +382,21 @@ class ImportCardsFromSwuApiJob implements ShouldQueue
 
         $card->aspects()->sync($aspectIds);
 
-        $traitNames = collect($cardData['traits']['data'] ?? [])
-            ->pluck('attributes.name')
-            ->map(fn ($name) => trim($name))
-            ->filter()
-            ->unique()
-            ->values();
+        $traitNames = collect($data['traits'])->unique()->values();
 
         $traitNames->each(fn ($name) => CardTrait::firstOrCreate(['name' => $name]));
 
         $card->traits()->sync($traitNames);
     }
 
-    private function downloadImages(Card $card, array $cardData, CardImageDownloader $imageDownloader): void
+    private function downloadImages(Card $card, array $data, CardImageDownloader $imageDownloader): void
     {
         if ($this->phase === self::PHASE_VARIANTS && ! config('services.swu.variant_images')) {
             return;
         }
 
-        $frontUrl = $cardData['artFront']['data']['attributes']['url']
-            ?? $cardData['artFront']['data']['attributes']['formats']['card']['url']
-            ?? null;
-        $backAttrs = $cardData['artBack']['data']['attributes'] ?? null;
-        $backUrl = $backAttrs['url'] ?? $backAttrs['formats']['card']['url'] ?? null;
-
         // un lato assente nell'API non è un errore: si salta (e si logga solo a livello debug)
-        $sides = array_filter(['front' => $frontUrl, 'back' => $backUrl]);
+        $sides = array_filter(['front' => $data['front_url'], 'back' => $data['back_url']]);
 
         foreach ($sides as $side => $url) {
             $column = "{$side}_art_path";
@@ -397,6 +441,15 @@ class ImportCardsFromSwuApiJob implements ShouldQueue
         // si cancella il messaggio di avanzamento così il messaggio finale arriva come notifica
         $telegram->deleteMessage($chatId, $state['message_id']);
         $summary = "Scan completato: {$state['processed']} carte elaborate, {$newCount} nuove, {$errorCount} problemi.";
+        $changed = (int) ($state['changed'] ?? 0);
+        if ($changed > 0) {
+            $summary .= " {$changed} carte già presenti hanno cambiato nome, rarità o testi.";
+        }
+        $expected = array_sum(array_map('intval', $state['expected'] ?? []));
+        $seen = array_sum(array_map(fn ($pages) => array_sum($pages), $state['seen'] ?? []));
+        if ($expected !== $seen) {
+            $summary .= " Attenzione: ricevute {$seen} stampe su {$expected} dichiarate dall'API, qualche carta potrebbe mancare.";
+        }
         $telegram->sendMessage($chatId, $summary);
         Log::info("Scan {$this->runId}: {$summary}");
 
@@ -450,15 +503,15 @@ class ImportCardsFromSwuApiJob implements ShouldQueue
      * Accoda la pagina successiva una sola volta per scan, fase e pagina: Cache::add è atomica, quindi se la stessa
      * pagina viene elaborata due volte (job riassegnato dalla coda mentre girava ancora) la catena resta una sola
      */
-    private function dispatchNext(int $page, string $phase): void
+    private function dispatchNext(int $page, string $phase, string $printing): void
     {
-        if (! Cache::add("cards-import:{$this->runId}:next:{$phase}:{$page}", true, now()->addDay())) {
-            Log::warning("Scan {$this->runId}: pagina {$page} (fase {$phase}) già accodata da un altro job, non la accodo di nuovo");
+        if (! Cache::add("cards-import:{$this->runId}:next:{$phase}:{$printing}:{$page}", true, now()->addDay())) {
+            Log::warning("Scan {$this->runId}: pagina {$page} (fase {$phase}, {$printing}) già accodata da un altro job, non la accodo di nuovo");
 
             return;
         }
 
-        self::dispatch($page, $this->runId, $phase);
+        self::dispatch($page, $this->runId, $phase, $printing);
     }
 
     private function stateKey(): string
@@ -489,94 +542,21 @@ class ImportCardsFromSwuApiJob implements ShouldQueue
     }
 
     /**
-     * Resolves the canonical expansion code for a card, separating promo sets like SWUDB
-     * Risolve il codice espansione canonico per una carta, separando i set promo come fa SWUDB
+     * Finds the original card a variant belongs to: the default printing of the same card first, then the card UID
+     * Trova la carta originale di una variante: prima la stampa predefinita della stessa carta, poi l'UID della carta
      */
-    private function resolveExpansionCode(array $cardData): string
+    private function resolveOriginalCardId(array $data): string
     {
-        $rawExp = $cardData['expansion']['data']['attributes']['code'] ?? null;
-        $vTypeName = $cardData['variantTypes']['data'][0]['attributes']['name'] ?? '';
-        $vId = $cardData['variantTypes']['data'][0]['attributes']['variantId'] ?? '';
-        $serial = $cardData['serialCode'] ?? '';
-        $cardNum = (int) ($cardData['cardNumber'] ?? 0);
+        foreach ($data['original_uids'] as $originalCid) {
+            $originalId = Card::where('cid', $originalCid)->whereNull('original_card_id')->value('id');
 
-        // 1. Segnalini (Tokens): T{EXP}
-        if (str_contains($cardData['type']['data']['attributes']['name'] ?? '', 'Segnalino')) {
-            return 'T'.($rawExp ?: 'SOR');
-        }
-
-        // 2. Set promo già ufficiali o standalone (JTLP, SECP, LOFP, C24, J24, P25, etc.)
-        if ($rawExp && ! in_array($rawExp, ['SOR', 'SHD', 'TWI'], true)) {
-            return $rawExp;
-        }
-
-        // 3. Determinazione del set genitore (fallback se rawExp è null come per Ammiraglio Motti)
-        $parentSet = $rawExp;
-        if (! $parentSet) {
-            $parentSet = match (true) {
-                str_starts_with($serial, '01') => 'SOR',
-                str_starts_with($serial, '02') => 'SHD',
-                str_starts_with($serial, '03') => 'TWI',
-                default => 'SOR',
-            };
-        }
-
-        // 4. Mappatura promozionale stile SWUDB per i primi 3 set (SOR, SHD, TWI):
-
-        // Prerelease (vId 04 o nome Prerelease) -> SORPR, SHDPR, TWIPR
-        if ($vId === '04' || str_contains($vTypeName, 'Prerelease')) {
-            if (str_contains($vTypeName, 'Judge')) {
-                return $parentSet === 'SOR' ? 'J24' : 'J25';
+            if ($originalId) {
+                return $originalId;
             }
-
-            return "{$parentSet}PR";
         }
 
-        // Planetary Qualifier (vId 51, 52, 56 o sigla PQ) -> SHDPQ, TWIPQ
-        if (in_array($vId, ['51', '52', '56'], true) || str_contains($vTypeName, 'PQ') || str_contains($vTypeName, 'Planetary')) {
-            return "{$parentSet}PQ";
-        }
+        $tried = implode(', ', $data['original_uids']) ?: '(nessuno)';
 
-        // Store Showdown (vId 40..45, 63..66 o sigla SS) -> SORSH, SHDSH, TWISH
-        if (in_array($vId, ['40', '41', '42', '43', '44', '45', '63', '64', '65', '66'], true) || str_contains($vTypeName, 'SS') || str_contains($vTypeName, 'Store Showdown')) {
-            return "{$parentSet}SH";
-        }
-
-        // Weekly Play / Organized Play (vId 60, 35) -> SOROP, SHDOP, TWIOP
-        if ($vId === '60' || $vId === '35' || str_contains($vTypeName, 'Weekly Play') || str_contains($vTypeName, 'Organized Play')) {
-            return "{$parentSet}OP";
-        }
-
-        // Hyperspace del 2-Player Starter Set di SOR (numeri 1-11 in Hyperspace) -> assegnati a SOROP come su SWUDB
-        if ($parentSet === 'SOR' && $cardNum <= 11 && $vId === '02') {
-            return 'SOROP';
-        }
-
-        // Event Promos (GenCon 2023, Essen 2024)
-        if (str_contains($serial, 'GC') || str_contains($vTypeName, 'Gen Con')) {
-            return 'GC23';
-        }
-        if (str_contains($serial, 'EE') || str_contains($vTypeName, 'Essen')) {
-            return 'EE24';
-        }
-
-        return $parentSet;
-    }
-
-    private function resolveOriginalCardId(array $cardData): string
-    {
-        $originalCid = $cardData['variantOf']['data']['attributes']['cardUid'] ?? null;
-
-        if (! $originalCid) {
-            throw new \RuntimeException('variantOf senza cardUid nel payload');
-        }
-
-        $originalId = Card::where('cid', $originalCid)->value('id');
-
-        if (! $originalId) {
-            throw new \RuntimeException("Carta originale {$originalCid} non trovata: gli originali sono stati importati?");
-        }
-
-        return $originalId;
+        throw new \RuntimeException("Carta originale non trovata (UID cercati: {$tried}): gli originali sono stati importati?");
     }
 }

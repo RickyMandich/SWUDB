@@ -43,6 +43,9 @@ return [
     ],
 
     'swu' => [
+        'api_url' => env('SWU_API_URL', 'https://back.starwarsunlimited.com/api/card-database/cards'),
+        'page_limit' => (int) env('SWU_PAGE_LIMIT', 34),
+        'sort' => env('SWU_SORT', '-set._order'),
         'variant_images' => env('SWU_VARIANT_IMAGES', true),
     ],
 
