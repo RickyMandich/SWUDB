@@ -152,3 +152,8 @@
 - [x] La lista delle varianti in attesa era una sola chiave di cache riscritta sotto lock a ogni pagina (`smista_s` fino a 200 s, `LockTimeoutException`, pagine rimandate). Ora una chiave per pagina (`CardScanRun::addWaiting($page, ...)`) e accodamento a pagine in `advance()`; README aggiornato (Scansione carte)
 - [x] Test `tests/Feature/Services/CardScanRunWaitingTest.php` corretti dopo il primo giro dell'action (lo stato di prova non aveva `message_id`); verificare che la suite passi sul branch
 - [ ] Deploy solo dopo la fine dello scan in corso (cambia la forma della lista in cache), poi verificare che il prossimo scan a DB vuoto non rallenti
+
+## Fix 2026-12-20 sera — scan fermo con `pending` > 0
+
+- [x] Dopo il fix della lista per pagina lo scan da zero è arrivato in 41 minuti (era 3 ore) ma non si è chiuso: restavano circa 1800 varianti non salvate e `pending` bloccato. Causa più probabile: `advance()` accodava ~7900 job carta in un solo job con `timeout` 120 s, ucciso a metà (manca nel log la riga "accodate"). Ora un `QueueWaitingVariantsJob` per pagina; `failed()` in `ImportCardJob` e nel nuovo job decrementano `pending` e salvano un `SystemError`
+- [ ] Verificare in produzione: `failed_jobs` e log del worker (`docker logs unlimiteddb_worker | grep -i -E "fail|timed out|killed"`) per confermare la causa; poi `cache:clear`, svuotare `cards` e rilanciare lo scan da zero

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Jobs\ImportCardJob;
 use App\Jobs\ImportCardsFromSwuApiJob;
+use App\Jobs\QueueWaitingVariantsJob;
 use App\Mail\AdminScanReportEmail;
 use App\Mail\NewCardsEmail;
 use App\Models\Card;
@@ -86,21 +87,30 @@ class CardScanRun
         return $this->key("waiting:{$page}");
     }
 
-    /**
-     * Gives back the waiting variants one page at a time (and forgets them), so they never sit in memory all together
-     * Restituisce le varianti in attesa una pagina alla volta (e le dimentica): non stanno mai in memoria tutte insieme
-     *
-     * @return \Generator<int, array>
-     */
-    private function takeWaiting(int $totalPages): \Generator
+    /** @return list<int> pages that still have waiting variants */
+    private function pagesWithWaiting(int $totalPages): array
     {
-        for ($page = 1; $page <= $totalPages; $page++) {
-            $cards = Cache::pull($this->waitingKey($page), []);
+        return array_values(array_filter(range(1, max(1, $totalPages)), fn (int $page) => Cache::has($this->waitingKey($page))));
+    }
 
-            if ($cards !== []) {
-                yield $page => $cards;
-            }
+    /**
+     * Queues the card jobs of the variants that waited on one page (and forgets them). Called by QueueWaitingVariantsJob:
+     * one small job per page, instead of one job queueing thousands of cards (it took minutes and hit the job timeout).
+     * Accoda i job carta delle varianti rimaste in attesa su una pagina (e le dimentica). Lo chiama QueueWaitingVariantsJob:
+     * un job piccolo per pagina, invece di un job che ne accoda migliaia (ci metteva minuti e superava il timeout).
+     */
+    public function queueWaitingPage(int $page): int
+    {
+        $cards = Cache::pull($this->waitingKey($page), []);
+
+        // il contatore sale PRIMA di accodare: così lo scan non può risultare finito mentre i job sono ancora in coda
+        $this->increment('pending', count($cards));
+
+        foreach ($cards as $data) {
+            ImportCardJob::dispatch($this->runId, $data);
         }
+
+        return count($cards);
     }
 
     /** Seconds between two edits of the Telegram progress message: far below Telegram's limit (about 1 message per second per chat) */
@@ -195,28 +205,19 @@ class CardScanRun
         }
 
         if (Cache::add($this->key('variants-stage'), true, now()->addDay())) {
-            // il segnaposto tiene `pending` sopra zero finché non sono accodate tutte le pagine: senza, i primi job
-            // finirebbero prima dell'accodamento degli altri e lo scan risulterebbe concluso in anticipo
-            $this->increment('pending');
-            $queued = 0;
+            $pages = $this->pagesWithWaiting((int) ($state['total_pages'] ?? 0));
 
-            foreach ($this->takeWaiting((int) ($state['total_pages'] ?? 0)) as $cards) {
-                $this->increment('pending', count($cards));
-                $queued += count($cards);
+            if ($pages !== []) {
+                // un job per pagina: `pending` li conta (ognuno chiama cardFinished a fine lavoro), così lo scan non si chiude prima
+                $this->increment('pending', count($pages));
+                Log::info("Scan {$this->runId}: originali finite, accodo le varianti in attesa di ".count($pages).' pagine');
 
-                foreach ($cards as $data) {
-                    ImportCardJob::dispatch($this->runId, $data);
+                foreach ($pages as $page) {
+                    QueueWaitingVariantsJob::dispatch($this->runId, $page);
                 }
+
+                return;
             }
-
-            if ($queued > 0) {
-                Log::info("Scan {$this->runId}: originali finite, accodate {$queued} varianti in attesa");
-            }
-
-            $this->increment('pending', -1);
-            $this->advance(); // se i job sono già tutti finiti, chiude lo scan; altrimenti ci pensa l'ultimo job carta
-
-            return;
         }
 
         if (Cache::add($this->key('finished'), true, now()->addDay())) {

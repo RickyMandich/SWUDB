@@ -76,6 +76,19 @@ class ImportCardJob implements ShouldQueue
         $run->reportProgress();
     }
 
+    /** If the job dies (timeout, memory) the scan must not stay open forever: the card is reported and counted as finished */
+    public function failed(\Throwable $e): void
+    {
+        SystemError::create([
+            'source' => self::class,
+            'message' => 'Errore su carta '.($this->data['cid'] ?? '(senza identificativo)').' ('.($this->data['set']['code'] ?? 'Espansione Mancante').'-'.($this->data['number'] ?? 'Numero Mancante').')',
+            'stack_trace' => $e->getTraceAsString(),
+            'context' => ['error_message' => $e->getMessage(), 'data' => $this->data],
+        ]);
+
+        (new CardScanRun($this->runId))->cardFinished();
+    }
+
     /** Saves the card; $changed tells whether an existing card changed name, subtitle, rarity or texts */
     private function save(?bool &$changed): Card
     {
