@@ -282,7 +282,7 @@ class ImportCardsFromSwuApiJob implements ShouldQueue
         // il contatore sale PRIMA di accodare: così lo scan non può risultare finito mentre i job sono ancora in coda
         $run->increment('pending', count($toSave));
         $run->increment('unchanged', $unchanged);
-        $run->addWaiting($waiting);
+        $run->addWaiting($this->page, $waiting);
 
         foreach ($toSave as $data) {
             ImportCardJob::dispatch($this->runId, $data);
