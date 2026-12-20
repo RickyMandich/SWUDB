@@ -56,28 +56,51 @@ class CardScanRun
         Cache::put($this->key('state'), $state, now()->addDay());
     }
 
-    /** Variants whose original card is not in the DB yet: queued when the originals are done / varianti in attesa dell'originale */
-    public function addWaiting(array $cards): void
+    /**
+     * Variants whose original card is not in the DB yet: queued when the originals are done. One cache key per page:
+     * no shared list to read and rewrite (that cost grew with every page and the lock made parallel pages time out),
+     * and a page processed twice overwrites its own entry instead of duplicating it.
+     * Varianti in attesa dell'originale, accodate quando gli originali sono finiti. Una chiave di cache per pagina:
+     * niente lista condivisa da rileggere e riscrivere (il costo cresceva a ogni pagina e il lock mandava in timeout
+     * le pagine in parallelo), e una pagina rielaborata sovrascrive la propria voce invece di duplicarla.
+     */
+    public function addWaiting(int $page, array $cards): void
     {
+        $previous = count(Cache::get($this->waitingKey($page), []));
+
         if ($cards === []) {
+            if ($previous > 0) {
+                Cache::forget($this->waitingKey($page));
+                $this->increment('waiting', -$previous);
+            }
+
             return;
         }
 
-        $this->increment('waiting', count($cards));
-
-        Cache::lock($this->key('waiting-lock'), 30)->block(30, function () use ($cards) {
-            Cache::put($this->key('waiting'), array_merge(Cache::get($this->key('waiting'), []), $cards), now()->addDay());
-        });
+        Cache::put($this->waitingKey($page), $cards, now()->addDay());
+        $this->increment('waiting', count($cards) - $previous);
     }
 
-    private function takeWaiting(): array
+    private function waitingKey(int $page): string
     {
-        return Cache::lock($this->key('waiting-lock'), 30)->block(30, function () {
-            $waiting = Cache::get($this->key('waiting'), []);
-            Cache::forget($this->key('waiting'));
+        return $this->key("waiting:{$page}");
+    }
 
-            return $waiting;
-        });
+    /**
+     * Gives back the waiting variants one page at a time (and forgets them), so they never sit in memory all together
+     * Restituisce le varianti in attesa una pagina alla volta (e le dimentica): non stanno mai in memoria tutte insieme
+     *
+     * @return \Generator<int, array>
+     */
+    private function takeWaiting(int $totalPages): \Generator
+    {
+        for ($page = 1; $page <= $totalPages; $page++) {
+            $cards = Cache::pull($this->waitingKey($page), []);
+
+            if ($cards !== []) {
+                yield $page => $cards;
+            }
+        }
     }
 
     /** Seconds between two edits of the Telegram progress message: far below Telegram's limit (about 1 message per second per chat) */
@@ -172,18 +195,28 @@ class CardScanRun
         }
 
         if (Cache::add($this->key('variants-stage'), true, now()->addDay())) {
-            $waiting = $this->takeWaiting();
+            // il segnaposto tiene `pending` sopra zero finché non sono accodate tutte le pagine: senza, i primi job
+            // finirebbero prima dell'accodamento degli altri e lo scan risulterebbe concluso in anticipo
+            $this->increment('pending');
+            $queued = 0;
 
-            if ($waiting !== []) {
-                $this->increment('pending', count($waiting));
-                Log::info("Scan {$this->runId}: originali finite, accodo ".count($waiting).' varianti in attesa');
+            foreach ($this->takeWaiting((int) ($state['total_pages'] ?? 0)) as $cards) {
+                $this->increment('pending', count($cards));
+                $queued += count($cards);
 
-                foreach ($waiting as $data) {
+                foreach ($cards as $data) {
                     ImportCardJob::dispatch($this->runId, $data);
                 }
-
-                return;
             }
+
+            if ($queued > 0) {
+                Log::info("Scan {$this->runId}: originali finite, accodate {$queued} varianti in attesa");
+            }
+
+            $this->increment('pending', -1);
+            $this->advance(); // se i job sono già tutti finiti, chiude lo scan; altrimenti ci pensa l'ultimo job carta
+
+            return;
         }
 
         if (Cache::add($this->key('finished'), true, now()->addDay())) {
