@@ -1,6 +1,7 @@
 <?php
 
 use App\Jobs\ImportCardJob;
+use App\Jobs\QueueWaitingVariantsJob;
 use App\Services\CardScanRun;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -18,7 +19,13 @@ function waitingRun(int $totalPages = 3): CardScanRun
     return $run;
 }
 
-it('accoda le varianti in attesa di tutte le pagine quando pagine e carte sono finite', function () {
+/** Esegue a mano i job pagina accodati (con Queue::fake non girano da soli) */
+function runWaitingJobs(): void
+{
+    Queue::pushed(QueueWaitingVariantsJob::class)->each(fn (QueueWaitingVariantsJob $job) => $job->handle());
+}
+
+it('a fine pagine accoda un job leggero per ogni pagina con varianti in attesa, non una carta alla volta', function () {
     Queue::fake();
     $run = waitingRun();
     $run->addWaiting(1, [['cid' => 'a'], ['cid' => 'b']]);
@@ -27,10 +34,40 @@ it('accoda le varianti in attesa di tutte le pagine quando pagine e carte sono f
 
     $run->advance();
 
+    Queue::assertPushed(QueueWaitingVariantsJob::class, 2);
+    Queue::assertNotPushed(ImportCardJob::class); // le carte le accoda ogni job pagina, non advance()
+    expect($run->count('pending'))->toBe(2)
+        ->and(Cache::has($run->key('finished')))->toBeFalse();
+});
+
+it('ogni job pagina accoda le carte della sua pagina e le conta tra quelle da salvare', function () {
+    Queue::fake();
+    $run = waitingRun();
+    $run->addWaiting(1, [['cid' => 'a'], ['cid' => 'b']]);
+    $run->addWaiting(3, [['cid' => 'c']]);
+    $run->increment('pages_done', 3);
+    $run->advance();
+
+    runWaitingJobs();
+
     Queue::assertPushed(ImportCardJob::class, 3);
-    expect($run->count('pending'))->toBe(3)
-        ->and(Cache::has($run->key('finished')))->toBeFalse() // i job carta non sono ancora finiti
-        ->and(Cache::has($run->key('waiting:1')))->toBeFalse(); // la lista viene consumata
+    expect($run->count('pending'))->toBe(3) // 2 job pagina contati all'inizio, +3 carte, -2 job pagina finiti
+        ->and(Cache::has($run->key('waiting:1')))->toBeFalse() // la lista viene consumata
+        ->and(Cache::has($run->key('finished')))->toBeFalse(); // le carte non sono ancora finite
+});
+
+it('se un job pagina muore lo scan non resta aperto per sempre', function () {
+    Queue::fake();
+    $run = waitingRun();
+    $run->addWaiting(2, [['cid' => 'a']]);
+    $run->increment('pages_done', 3);
+    $run->advance();
+
+    Queue::pushed(QueueWaitingVariantsJob::class)->first()->failed(new RuntimeException('timeout'));
+
+    expect($run->count('pending'))->toBe(0)
+        ->and(Cache::has($run->key('finished')))->toBeTrue()
+        ->and(\App\Models\SystemError::where('source', QueueWaitingVariantsJob::class)->count())->toBe(1);
 });
 
 it('rielaborare la stessa pagina non duplica le varianti né il contatore', function () {
@@ -44,6 +81,7 @@ it('rielaborare la stessa pagina non duplica le varianti né il contatore', func
 
     $run->increment('pages_done', 3);
     $run->advance();
+    runWaitingJobs();
 
     Queue::assertPushed(ImportCardJob::class, 2);
 });
@@ -61,6 +99,7 @@ it('una pagina rielaborata senza più attese (originali arrivati nel frattempo) 
     $run->advance();
 
     Queue::assertNotPushed(ImportCardJob::class);
+    Queue::assertNotPushed(QueueWaitingVariantsJob::class);
     expect(Cache::has($run->key('finished')))->toBeTrue(); // niente da accodare: lo scan si chiude
 });
 
