@@ -150,5 +150,5 @@
 ## Fix 2026-12-20 — scan lento a DB vuoto
 
 - [x] La lista delle varianti in attesa era una sola chiave di cache riscritta sotto lock a ogni pagina (`smista_s` fino a 200 s, `LockTimeoutException`, pagine rimandate). Ora una chiave per pagina (`CardScanRun::addWaiting($page, ...)`) e accodamento a pagine in `advance()`; README aggiornato (Scansione carte)
-- [ ] Eseguire `tests/Feature/Services/CardScanRunWaitingTest.php` e la suite (scritti ma non eseguiti: nel cloud `composer install` non ha completato)
+- [x] Test `tests/Feature/Services/CardScanRunWaitingTest.php` corretti dopo il primo giro dell'action (lo stato di prova non aveva `message_id`); verificare che la suite passi sul branch
 - [ ] Deploy solo dopo la fine dello scan in corso (cambia la forma della lista in cache), poi verificare che il prossimo scan a DB vuoto non rallenti
