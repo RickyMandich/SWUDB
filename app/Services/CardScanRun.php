@@ -28,6 +28,9 @@ use Illuminate\Support\Facades\Mail;
  */
 class CardScanRun
 {
+    /** Carte salvate (nuove o cambiate) dall'ultimo scan concluso; senza la chiave (cache svuotata) lo scan parte solo il lunedì */
+    public const LAST_PROCESSED_KEY = 'cards-import:last-processed';
+
     public function __construct(public readonly string $runId) {}
 
     public function key(string $suffix): string
@@ -268,6 +271,9 @@ class CardScanRun
 
         $telegram->sendMessage($chatId, $summary);
         Log::info("Scan {$this->runId}: {$summary}");
+
+        // lo scheduler giornaliero (`cards:scan --auto`) rilancia lo scan solo se l'ultimo ha salvato carte nuove o cambiate
+        Cache::forever(self::LAST_PROCESSED_KEY, $processed);
 
         Cache::forget($this->key('state'));
         Cache::forget(ImportCardsFromSwuApiJob::UNFINISHED_KEY);

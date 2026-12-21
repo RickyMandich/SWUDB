@@ -8,4 +8,5 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-Schedule::command('cards:scan')->weeklyOn(1, '00:00');
+// ogni giorno a mezzanotte: il lunedì scan sempre, gli altri giorni solo se l'ultimo ha trovato novità (spoiler in corso)
+Schedule::command('cards:scan --auto')->dailyAt('00:00');
