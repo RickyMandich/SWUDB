@@ -75,7 +75,7 @@ class SwuCardMapper
                 $card['traits'] ?? [],
             ))),
             'front_url' => $this->imageUrl($doc['cardImage'] ?? null),
-            'back_url' => $this->imageUrl($doc['reverse']['cardImage'] ?? null),
+            'back_url' => $this->imageUrl($doc['reverse']['cardImage'] ?? null) ?? $this->guessedBackUrl($doc, $card),
         ];
     }
 
@@ -118,5 +118,27 @@ class SwuCardMapper
         }
 
         return $this->nonEmpty($image['sizes']['w400']['url'] ?? null) ?? $this->nonEmpty($image['url'] ?? null);
+    }
+
+    /**
+     * A leader whose back image is not linked yet (the API sends `reverse` without `cardImage`, e.g. SEC "DJ"): the CDN
+     * already serves it, named like the front with `a`→`b` and the `L` of the code → `N` (0003a_..RBVLX.. → 0003b_..RBVNX..)
+     * Leader il cui retro non è ancora collegato (l'API manda `reverse` senza `cardImage`, es. SEC "DJ"): il CDN lo serve
+     * già, con lo stesso nome del fronte con `a`→`b` e la `L` del codice → `N`
+     */
+    private function guessedBackUrl(array $doc, array $card): ?string
+    {
+        if (empty($doc['reverse']) || empty($card['reverse'])) {
+            return null;
+        }
+
+        $front = $doc['cardImage']['url'] ?? null;
+        if (! is_string($front)) {
+            return null;
+        }
+
+        $back = preg_replace('#/(\d+)a_([A-Z0-9]+_[A-Z]{3})L([A-Z])_#', '/$1b_$2N$3_', $front, 1, $count);
+
+        return $count === 1 ? $back : null;
     }
 }
