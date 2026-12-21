@@ -162,3 +162,9 @@
 
 - [x] L'API manda `reverse` senza `cardImage` per i tre DJ, ma il CDN ha già i retri (`0018b_SWH06_RYXNX_DJ_IT.png`, ecc., HTTP 200 verificato dalla VM). `SwuCardMapper::guessedBackUrl()` ricava l'URL dal fronte (`a`→`b`, `L`→`N` nel codice) solo per i leader con `reverse` e solo se `reverse.cardImage` manca; test in `SwuCardMapperTest`
 - [ ] Dopo il deploy: rilanciare `cards:scan` (le carte invariate con immagine mancante vengono riprovate) e controllare `select number from cards where type='leader' and back_art_path is null`
+
+## Scan giornaliero dinamico 2026-12-21
+
+- [x] Scheduler `cards:scan --auto` ogni giorno a mezzanotte: lunedì sempre, altri giorni solo se l'ultimo scan ha salvato carte (`CardScanRun::LAST_PROCESSED_KEY`); salta se uno scan è in corso; nessun tetto (freno: `cache:clear`). Test `tests/Feature/Console/ScanCardsAutoTest.php`
+- [ ] Dopo il deploy: controllare che il giorno dopo uno scan con novità ne parta un altro, e che uno senza novità non ne generi
+- [x] `release_date` delle carte già a DB allineata alla `legal_date` del set con una UPDATE manuale (10745 righe); le carte nuove prendono ancora la data dello scan

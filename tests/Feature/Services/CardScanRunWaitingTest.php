@@ -100,7 +100,8 @@ it('una pagina rielaborata senza più attese (originali arrivati nel frattempo) 
 
     Queue::assertNotPushed(ImportCardJob::class);
     Queue::assertNotPushed(QueueWaitingVariantsJob::class);
-    expect(Cache::has($run->key('finished')))->toBeTrue(); // niente da accodare: lo scan si chiude
+    expect(Cache::has($run->key('finished')))->toBeTrue() // niente da accodare: lo scan si chiude
+        ->and(Cache::get(CardScanRun::LAST_PROCESSED_KEY))->toBe(0); // e ricorda quante carte ha salvato
 });
 
 it('non accoda nulla finché ci sono pagine o carte da finire', function () {
