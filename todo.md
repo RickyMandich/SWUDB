@@ -157,3 +157,8 @@
 
 - [x] Dopo il fix della lista per pagina lo scan da zero è arrivato in 41 minuti (era 3 ore) ma non si è chiuso: restavano circa 1800 varianti non salvate e `pending` bloccato. Causa più probabile: `advance()` accodava ~7900 job carta in un solo job con `timeout` 120 s, ucciso a metà (manca nel log la riga "accodate"). Ora un `QueueWaitingVariantsJob` per pagina; `failed()` in `ImportCardJob` e nel nuovo job decrementano `pending` e salvano un `SystemError`
 - [ ] Verificare in produzione: `failed_jobs` e log del worker (`docker logs unlimiteddb_worker | grep -i -E "fail|timed out|killed"`) per confermare la causa; poi `cache:clear`, svuotare `cards` e rilanciare lo scan da zero
+
+## Fix 2026-12-21 — retro mancante dei leader DJ (SEC 18, 282, 1038)
+
+- [x] L'API manda `reverse` senza `cardImage` per i tre DJ, ma il CDN ha già i retri (`0018b_SWH06_RYXNX_DJ_IT.png`, ecc., HTTP 200 verificato dalla VM). `SwuCardMapper::guessedBackUrl()` ricava l'URL dal fronte (`a`→`b`, `L`→`N` nel codice) solo per i leader con `reverse` e solo se `reverse.cardImage` manca; test in `SwuCardMapperTest`
+- [ ] Dopo il deploy: rilanciare `cards:scan` (le carte invariate con immagine mancante vengono riprovate) e controllare `select number from cards where type='leader' and back_art_path is null`

@@ -74,3 +74,22 @@ it('prende l\'artista dalla stampa predefinita quando manca sul documento', func
 
     expect((new SwuCardMapper)->map($doc)['artist'])->toBe('Ario Murti');
 });
+
+it('ricostruisce il retro di un leader quando l\'API non lo collega', function () {
+    $doc = swuFixtureDoc(0);
+    $doc['reverse']['cardImage'] = null;
+    $doc['cardImage'] = ['url' => 'https://cdn.svc.asmodee.net/production-payload-swu/card_medias/0018a_SWH06_RYXLX_DJ_IT.png'];
+
+    expect((new SwuCardMapper)->map($doc)['back_url'])
+        ->toBe('https://cdn.svc.asmodee.net/production-payload-swu/card_medias/0018b_SWH06_RYXNX_DJ_IT.png');
+});
+
+it('non inventa il retro di carte senza retro o con un nome file diverso', function () {
+    expect((new SwuCardMapper)->map(swuFixtureDoc(2))['back_url'])->toBeNull();
+
+    $doc = swuFixtureDoc(0);
+    $doc['reverse']['cardImage'] = null;
+    $doc['cardImage'] = ['url' => 'https://cdn.example.com/altro-nome.png'];
+
+    expect((new SwuCardMapper)->map($doc)['back_url'])->toBeNull();
+});
