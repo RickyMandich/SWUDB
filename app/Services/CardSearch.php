@@ -8,6 +8,7 @@ use App\Models\CardTrait;
 use App\Models\Expansion;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 class CardSearch
 {
@@ -70,12 +71,15 @@ class CardSearch
      * Applies GET filters onto a Card query, shared between the /carte page and the public API (Fase 11)
      * Applica i filtri GET su una query di Card, condivisa tra la pagina /carte e l'API pubblica (Fase 11)
      */
-    public function apply(Builder $query, array $filters, bool $includeVariants = false): Builder
+    public function apply(Builder $query, array $filters, bool $includeVariants = false, bool $baseCards = false): Builder
     {
         $bounds = $this->getBounds();
+        $expansions = array_values(array_filter((array) ($filters['espansioni'] ?? [])));
 
         return $query
-            ->when(! $includeVariants, fn ($q) => $q->originals())
+            // con il filtro per espansione la stampa da mostrare la sceglie filterExpansions()
+            ->when(! $includeVariants && ! $expansions, fn ($q) => $q->originals())
+            ->when($expansions, fn ($q) => $this->filterExpansions($q, $expansions, $includeVariants, $baseCards))
             // il nome cerca anche nel sottotitolo (es. "Luke" trova "Luke Skywalker - Faithful Friend")
             ->when($filters['nome'] ?? null, fn ($q, $nome) => $q->where(
                 fn ($q2) => $q2->where('name', 'like', "%{$nome}%")->orWhere('title', 'like', "%{$nome}%")
@@ -86,7 +90,6 @@ class CardSearch
             ))
             ->when($filters['rarita'] ?? null, fn ($q, $rarita) => $q->whereIn('rarity', (array) $rarita))
             ->when($filters['arene'] ?? null, fn ($q, $arene) => $q->whereIn('arena', (array) $arene))
-            ->when($filters['espansioni'] ?? null, fn ($q, $exp) => $q->whereIn('expansion', (array) $exp))
             ->when($filters['tipi'] ?? null, fn ($q, $tipi) => $q->whereIn('type', (array) $tipi))
             ->when($filters['aspetti'] ?? null, function ($q, $aspetti) {
                 foreach ((array) $aspetti as $aspettoId) {
@@ -126,5 +129,42 @@ class CardSearch
                 isset($filters['unique_card']) && $filters['unique_card'] !== '',
                 fn ($q) => $q->where('unique_card', (bool) $filters['unique_card'])
             );
+    }
+
+    /**
+     * Expansion filter: a card must not disappear just because the chosen sets hold one of its versions (e.g. a promo)
+     * and not the base card. With $includeVariants every printing of the sets is listed; otherwise one row per card:
+     * the base card if it is in the sets, else one of its variants from the sets (or still the base with $baseCards)
+     * Filtro per espansione: una carta non deve sparire solo perché nei set scelti c'è una sua versione (es. una promo)
+     * e non la carta base. Con $includeVariants si elencano tutte le stampe dei set; altrimenti una riga per carta:
+     * la base se è nei set, altrimenti una sua variante presente nei set (o comunque la base con $baseCards)
+     */
+    private function filterExpansions(Builder $query, array $expansions, bool $includeVariants, bool $baseCards): void
+    {
+        if ($includeVariants) {
+            $query->whereIn('cards.expansion', $expansions);
+
+            return;
+        }
+
+        if ($baseCards) {
+            $query->originals()->where(fn ($q) => $q
+                ->whereIn('cards.expansion', $expansions)
+                ->orWhereHas('variants', fn ($q2) => $q2->whereIn('expansion', $expansions)));
+
+            return;
+        }
+
+        // una sola variante per carta base, e solo se la base non è già nei set scelti
+        $variantIds = DB::table('cards as v')
+            ->join('cards as base', 'base.id', '=', 'v.original_card_id')
+            ->whereIn('v.expansion', $expansions)
+            ->whereNotIn('base.expansion', $expansions)
+            ->groupBy('v.original_card_id')
+            ->selectRaw('MIN(v.id)');
+
+        $query->where(fn ($q) => $q
+            ->where(fn ($q2) => $q2->originals()->whereIn('cards.expansion', $expansions))
+            ->orWhereIn('cards.id', $variantIds));
     }
 }
