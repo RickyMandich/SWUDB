@@ -19,15 +19,13 @@ class ReprintController extends Controller
             'solo_base' => ['nullable', 'boolean'],
         ]);
 
-        $baseOnly = (bool) ($filters['solo_base'] ?? false);
         $selected = $filters['set'] ?? null;
-        $all = $finder->bySet($baseOnly);
+        $all = $finder->bySet(true);
 
         return view('cards.reprints', [
             'sets' => $all->keys(),
             'sections' => $selected ? $all->only([$selected]) : $all,
             'selected' => $selected,
-            'baseOnly' => $baseOnly,
         ]);
     }
 }
