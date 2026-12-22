@@ -30,7 +30,7 @@ class CollectionController extends Controller
 
         // stessi filtri e stesse opzioni di /carte (CardController::index): il form <x-cards-filter> li vuole tutti
         $cards = $search
-            ->apply(Card::query()->with(['aspects', 'traits']), $request->only(CardSearch::FILTER_KEYS), includeVariants: $stato === 'tutte')
+            ->apply(Card::query()->with(['aspects', 'traits']), $request->only(CardSearch::FILTER_KEYS), includeVariants: $stato === 'tutte', baseCards: true)
             ->when($stato === 'possedute', fn ($q) => $q->where(
                 fn ($q2) => $q2->whereHas('collectionCards', $ownedBy)->orWhereHas('variants.collectionCards', $ownedBy)
             ))

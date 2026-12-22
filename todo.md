@@ -54,6 +54,10 @@
 | 44 | [Footer legale e font in locale](todo/44-footerLegale.md) | 🔧 in corso |
 | — | [Dark mode UI](todo/darkModeUi.md) | ✅ chiuso |
 
+## Modifiche piccole (senza piano)
+- [x] Filtro per espansione (2026-12-22): filtrando per un set di sole promo non si hanno più 0 risultati; test in `tests/Feature/Cards/ExpansionFilterTest.php`, README aggiornato
+- [ ] Da provare a mano dopo il deploy: un set di sole promo in `/carte`, in `/collezione` e nell'editor mazzi
+
 ## Documentazione e infrastruttura trasversale
 - [x] GitHub Action `.github/workflows/test.yml` (2026-12-15): esegue solo la suite Pest a ogni push sui branch `new-*` (convenzione del progetto; `spring`, `laravel` e `php` sono altri progetti; `new` ha già il job `test` nel workflow di deploy); `concurrency` per branch con annullamento del giro precedente; README (sezione "Test") aggiornato. Da verificare: il primo push su `new-sviluppo` fa partire il workflow
 - [x] Fix `403 invalid signature` sul link di verifica email in produzione: `trustProxies(at: '*')` in `bootstrap/app.php` (Traefik → nginx → php-fpm), README aggiornato (2026-12-11). Da verificare sulla VM dopo il prossimo deploy: nuova mail di verifica con link `https://` e click ok
