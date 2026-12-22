@@ -11,6 +11,7 @@ use App\Http\Controllers\DeckImportController;
 use App\Http\Controllers\LegalController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProxyController;
+use App\Http\Controllers\ReprintController;
 use App\Http\Controllers\TelegramController;
 use App\Http\Controllers\WishlistController;
 use App\Mail\AdminScanReportEmail;
@@ -92,6 +93,7 @@ Route::get('/note-legali', [LegalController::class, 'notes'])->name('legal.notes
 
 Route::get('/carte/{expansion}/{number}', [CardController::class, 'show'])->name('cards.show');
 Route::get('/nuove-uscite', [CardController::class, 'newReleases'])->name('cards.new-releases');
+Route::get('/ristampe', [ReprintController::class, 'index'])->name('reprints.index');
 
 Route::prefix('/mazzi')->group(function () {
     // Creazione e lista mazzi

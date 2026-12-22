@@ -1,4 +1,5 @@
 {
+    "Ristampe": "Ristampe",
     "(and :count more error)": "(e :count altro errore)",
     "(and :count more errors)": "(e :count altro errore)|(e :count altri errori)|(e :count altri errori)",
     "A decryption key is required.": "Una chiave di decrittazione è richiesta.",
