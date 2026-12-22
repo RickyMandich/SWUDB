@@ -28,6 +28,9 @@
                             {{ __('Desideri') }}
                         </x-nav-link>
                     @endauth
+                    <x-nav-link :href="route('reprints.index')" :active="request()->routeIs('reprints.*')">
+                        {{ __('Ristampe') }}
+                    </x-nav-link>
                     <x-nav-link :href="route('cards.new-releases')" :active="request()->routeIs('cards.new-releases')">
                         {{ __('Ultime uscite') }}
                     </x-nav-link>
@@ -158,6 +161,9 @@
                     {{ __('Gestione espansioni') }}
                 </x-responsive-nav-link>
             @endcan
+            <x-responsive-nav-link :href="route('reprints.index')" :active="request()->routeIs('reprints.*')">
+                {{ __('Ristampe') }}
+            </x-responsive-nav-link>
             <x-responsive-nav-link :href="route('cards.new-releases')" :active="request()->routeIs('cards.new-releases')">
                 {{ __('Ultime uscite') }}
             </x-responsive-nav-link>

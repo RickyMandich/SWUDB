@@ -52,9 +52,11 @@
 | 42 | [Scan veloce](todo/42-scanVeloce.md) | 🔧 in corso |
 | 43 | [Variante in primo piano](todo/43-variantiInPrimoPiano.md) | 🔧 in corso |
 | 44 | [Footer legale e font in locale](todo/44-footerLegale.md) | 🔧 in corso |
+| 45 | [Ristampe e footer in fondo](todo/45-ristampe.md) | 🔧 in corso |
 | — | [Dark mode UI](todo/darkModeUi.md) | ✅ chiuso |
 
 ## Modifiche piccole (senza piano)
+- [ ] Da decidere: nelle ristampe il riconoscimento è per nome e statistiche; se sbaglia qualcosa, salvare in import il legame tra le stampe della stessa carta
 - [x] Filtro per espansione (2026-12-22): filtrando per un set di sole promo non si hanno più 0 risultati; test in `tests/Feature/Cards/ExpansionFilterTest.php`, README aggiornato
 - [ ] Da provare a mano dopo il deploy: un set di sole promo in `/carte`, in `/collezione` e nell'editor mazzi
 

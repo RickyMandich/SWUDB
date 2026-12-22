@@ -29,7 +29,8 @@
 
 <body class="font-sans text-gray-900 dark:text-gray-100 antialiased">
 
-    <div class="min-h-screen bg-gray-100 dark:bg-gray-900">
+    {{-- colonna alta almeno quanto lo schermo: <main class="flex-1"> occupa lo spazio libero e il footer resta in fondo --}}
+    <div class="flex min-h-screen flex-col bg-gray-100 dark:bg-gray-900">
 
         @include('layouts.navigation')
 
