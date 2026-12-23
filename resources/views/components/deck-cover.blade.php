@@ -3,7 +3,7 @@
     $leaders = $deck->leaders->values()->take(2);
     $base = $deck->baseCard->first();
     $twinSuns = $leaders->count() >= 2;
-    $art = fn($card) => $card?->front_art_path ? asset('storage/' . $card->front_art_path) : null;
+    $art = fn($card) => \App\Services\CardThumbnails::url($card?->front_art_path);
 @endphp
 <div {{ $attributes->class('relative h-25 w-35 shrink-0') }}>
     {{-- Base: dietro, in alto e a sinistra --}}

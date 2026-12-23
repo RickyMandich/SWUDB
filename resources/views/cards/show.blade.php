@@ -244,7 +244,7 @@
                                     class="block rounded-lg text-center text-sm text-gray-800 hover:opacity-80 focus:outline-2 focus:outline-offset-2 dark:text-gray-200">
                                     <figure>
                                         @if ($version->front_art_path)
-                                            <img src="{{ Storage::url($version->front_art_path) }}"
+                                            <img src="{{ \App\Services\CardThumbnails::url($version->front_art_path) }}"
                                                 alt="{{ $version->name }} ({{ $version->variant_type ?? 'versione base' }})"
                                                 class="mx-auto block h-auto w-full rounded-lg" loading="lazy">
                                         @else

@@ -82,7 +82,16 @@ class CardImageDownloader
 
         $saved = $disk->put($path, $response->body());
 
-        // 5. Restituisce il percorso solo se il salvataggio è riuscito.
+        // 5. Miniatura: se fallisce l'import va avanti e le pagine usano l'originale.
+        if ($saved) {
+            try {
+                app(CardThumbnails::class)->generate($path);
+            } catch (\Throwable $e) {
+                Log::warning("Miniatura non creata per {$path}: {$e->getMessage()}");
+            }
+        }
+
+        // 6. Restituisce il percorso solo se il salvataggio è riuscito.
         return $saved ? $path : null;
     }
 }

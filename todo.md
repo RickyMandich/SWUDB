@@ -53,6 +53,7 @@
 | 43 | [Variante in primo piano](todo/43-variantiInPrimoPiano.md) | 🔧 in corso |
 | 44 | [Footer legale e font in locale](todo/44-footerLegale.md) | 🔧 in corso |
 | 45 | [Ristampe e footer in fondo](todo/45-ristampe.md) | 🔧 in corso |
+| 46 | [Miniature delle immagini](todo/46-miniatureImmagini.md) | codice fatto, da verificare dopo il deploy |
 | — | [Dark mode UI](todo/darkModeUi.md) | ✅ chiuso |
 
 ## Modifiche piccole (senza piano)
