@@ -6,7 +6,7 @@
     <a href="{{ route('cards.show', [$card->expansion, $card->number]) }}"
         class="flex min-w-0 flex-1 items-center gap-3 hover:underline">
         @if ($card->front_art_path)
-            <img src="{{ asset('storage/' . $card->front_art_path) }}" alt="{{ $card->name }}"
+            <img src="{{ \App\Services\CardThumbnails::url($card->front_art_path) }}" alt="{{ $card->name }}"
                 class="h-10 shrink-0 rounded shadow-xs" loading="lazy">
         @endif
         <span class="truncate font-medium">{{ $card->snippet }}</span>

@@ -9,7 +9,7 @@
             {{-- Immagine --}}
             <div>
                 @if ($card->front_art_path)
-                    <img src="{{ Storage::url($card->front_art_path) }}" alt="Immagine di {{ $card->snippet }}"
+                    <img src="{{ \App\Services\CardThumbnails::url($card->front_art_path) }}" alt="Immagine di {{ $card->snippet }}"
                         class="w-full rounded-lg" loading="lazy">
                 @else
                     <div

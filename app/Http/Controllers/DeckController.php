@@ -9,6 +9,7 @@ use App\Models\Deck;
 use App\Models\Tag;
 use App\Models\User;
 use App\Services\CardSearch;
+use App\Services\CardThumbnails;
 use App\Services\DeckExporter;
 use App\Services\DeckComparer;
 use App\Services\DeckGapCalculator;
@@ -591,6 +592,7 @@ class DeckController extends Controller
                 'aspect_order' => $card->aspect_order_key,
                 'label' => $card->snippet,
                 'image' => $card->front_art_path ? asset('storage/'.$card->front_art_path) : null,
+                'thumb' => CardThumbnails::url($card->front_art_path),
                 'url' => route('cards.show', [$card->expansion, $card->number]),
             ])->values(),
             'current_page' => $cards->currentPage(),

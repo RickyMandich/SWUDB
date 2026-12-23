@@ -36,7 +36,7 @@
                             <a href="{{ route('cards.show', [$card->expansion, $card->number]) }}"
                                 class="w-20 shrink-0">
                                 @if ($card->front_art_path)
-                                    <img src="{{ Storage::url($card->front_art_path) }}"
+                                    <img src="{{ \App\Services\CardThumbnails::url($card->front_art_path) }}"
                                         alt="Immagine di {{ $card->name }}" class="w-full rounded-sm" loading="lazy">
                                 @endif
                             </a>

@@ -74,7 +74,7 @@
                                 @mouseenter="showHover(card.image, card.name, $event)" @mousemove="moveHover($event)"
                                 @mouseleave="hideHover()"
                                 @click="handleCardClick(card.image, card.name, card.url, $event)">
-                                <img x-show="card.image" :src="card.image" :alt="card.name"
+                                <img x-show="card.thumb" :src="card.thumb" :alt="card.name"
                                     class="h-10 rounded shrink-0 shadow-xs" loading="lazy">
                                 <span class="truncate font-medium" x-text="card.label"></span>
                             </a>
