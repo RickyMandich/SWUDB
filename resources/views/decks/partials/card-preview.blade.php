@@ -10,7 +10,7 @@
      class="fixed pointer-events-none z-50 transform -translate-y-1/2"
      style="display: none;">
     <div class="bg-gray-900/90 p-1.5 rounded-xl shadow-2xl border border-gray-700 backdrop-blur-xs max-w-[240px]">
-        <img :src="preview.image" :alt="preview.name" class="w-56 h-auto rounded-lg shadow">
+        <img loading="lazy" :src="preview.image" :alt="preview.name" class="w-56 h-auto rounded-lg shadow">
     </div>
 </div>
 
@@ -37,7 +37,7 @@
 
         <template x-if="preview.image">
             <a :href="preview.url" class="block group">
-                <img :src="preview.image" :alt="preview.name" class="max-h-[55vh] w-auto rounded-xl shadow-lg transition-transform group-hover:scale-[1.02]">
+                <img loading="lazy" :src="preview.image" :alt="preview.name" class="max-h-[55vh] w-auto rounded-xl shadow-lg transition-transform group-hover:scale-[1.02]">
                 <p class="text-xs text-indigo-600 dark:text-indigo-400 mt-2">Tocca l'immagine per aprire la carta</p>
             </a>
         </template>

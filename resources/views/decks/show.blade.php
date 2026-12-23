@@ -111,7 +111,8 @@
                             <a href="{{ route('cards.show', [$leader->expansion, $leader->number]) }}"
                                 class="transition-transform hover:scale-105">
                                 <img class="h-40 rounded-lg shadow"
-                                    src="{{ asset('storage/' . $leader->front_art_path) }}" alt="{{ $leader->name }}">
+                                    src="{{ asset('storage/' . $leader->front_art_path) }}" alt="{{ $leader->name }}"
+                                    loading="lazy">
                             </a>
                         @endif
                     @empty
@@ -123,7 +124,7 @@
                         <a href="{{ route('cards.show', [$base->expansion, $base->number]) }}"
                             class="transition-transform hover:scale-105">
                             <img class="h-40 rounded shadow" src="{{ asset('storage/' . $base->front_art_path) }}"
-                                alt="{{ $base->name }}">
+                                alt="{{ $base->name }}" loading="lazy">
                         </a>
                     @else
                         <span class="text-gray-500 dark:text-gray-400">Nessuna base.</span>

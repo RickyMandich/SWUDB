@@ -32,7 +32,8 @@
                                 :style="{ transform: 'rotate3d(1, 1, 0, ' + angle + 'deg)' }">
                                 @if ($card->front_art_path)
                                     <img src="{{ Storage::url($card->front_art_path) }}" alt="{{ $card->name }}"
-                                        class="col-start-1 row-start-1 block h-auto w-full self-center rounded-lg backface-hidden">
+                                        class="col-start-1 row-start-1 block h-auto w-full self-center rounded-lg backface-hidden"
+                                        loading="lazy">
                                 @else
                                     <div
                                         class="flex aspect-[5/7] w-full items-center justify-center rounded-lg bg-gray-100 dark:bg-gray-700 text-xs text-gray-500 dark:text-gray-400 col-start-1 row-start-1">
@@ -42,7 +43,8 @@
                                 @if ($card->back_art_path)
                                     <img src="{{ Storage::url($card->back_art_path) }}"
                                         alt="{{ $card->name }} (retro)"
-                                        class="col-start-1 row-start-1 block h-auto w-full rounded-lg backface-hidden flip-diagonal">
+                                        class="col-start-1 row-start-1 block h-auto w-full rounded-lg backface-hidden flip-diagonal"
+                                        loading="lazy" fetchpriority="low">
                                 @endif
                             </div>
                         </div>

@@ -174,3 +174,7 @@
 - [x] Scheduler `cards:scan --auto` ogni giorno a mezzanotte: lunedì sempre, altri giorni solo se l'ultimo scan ha salvato carte (`CardScanRun::LAST_PROCESSED_KEY`); salta se uno scan è in corso; nessun tetto (freno: `cache:clear`). Test `tests/Feature/Console/ScanCardsAutoTest.php`
 - [ ] Dopo il deploy: controllare che il giorno dopo uno scan con novità ne parta un altro, e che uno senza novità non ne generi
 - [x] `release_date` delle carte già a DB allineata alla `legal_date` del set con una UPDATE manuale (10745 righe); le carte nuove prendono ancora la data dello scan
+
+## Lazy loading immagini 2026-12-23
+
+- [x] `loading="lazy"` sulle immagini che ne erano prive: dettaglio mazzo (leader e base), dettaglio carta (fronte e retro), anteprima carta nelle pagine mazzo
