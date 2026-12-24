@@ -124,3 +124,15 @@ test('le pagine del mazzo collegato mostrano il pulsante di aggiornamento', func
     $this->actingAs($owner)->get(route('decks.show', ['io', 'Copia']))->assertOk()
         ->assertSee('Aggiorna dal link')->assertSee('Copia anche il collegamento');
 });
+
+test('senza nome la copia da link prende il nome del mazzo di origine, anche se già usato', function () {
+    [, , $owner] = linkedCopy();
+    $import = fn () => $this->actingAs($owner)->post(route('decks.import.store'), [
+        'name' => '',
+        'format' => 'premier',
+        'url' => 'https://unlimiteddb.test/mazzo/autore/Mio%20Mazzo',
+    ]);
+
+    $import()->assertRedirect(route('decks.edit', ['io', 'Mio Mazzo']));
+    $import()->assertRedirect(route('decks.edit', ['io', 'Mio Mazzo (2)']));
+});

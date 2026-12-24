@@ -271,3 +271,40 @@ test('a swudb.com deck link is rewritten to its api and imported', function () {
     Http::assertSent(fn (Request $request) => $request->url() === 'https://swudb.com/api/deck/ABC123');
     expect(deckQuantities($result['deck']))->toEqual([$unit->id => 3]);
 });
+
+// ---------------------------------------------------------------- nome lasciato vuoto
+
+test('without a name the deck takes the one written in the json', function (string $key) {
+    $unit = makeCard();
+    $data = ['deck' => [['id' => "{$unit->expansion}_{$unit->number}", 'count' => 1]]];
+    data_set($data, $key, 'Aggro/Rosso?');
+    $user = User::factory()->create();
+
+    $first = (new DeckImporter)->fromContent(json_encode($data), $user, null, DeckFormat::Premier);
+    $second = (new DeckImporter)->fromContent(json_encode($data), $user, null, DeckFormat::Premier);
+
+    expect($first['deck']->name)->toBe('Aggro-Rosso-')
+        ->and($second['deck']->name)->toBe('Aggro-Rosso- (2)');
+})->with(['metadata.name', 'deckName']);
+
+test('without a name a native swudb json keeps its deckName', function () {
+    $unit = makeCard();
+    $json = json_encode([
+        'deckName' => 'Da swudb',
+        'shuffledDeck' => [['card' => ['defaultExpansionAbbreviation' => $unit->expansion, 'defaultCardNumber' => $unit->number], 'count' => 1]],
+    ]);
+
+    $result = (new DeckImporter)->fromContent($json, User::factory()->create(), null, DeckFormat::Premier);
+
+    expect($result['deck']->name)->toBe('Da swudb');
+});
+
+test('without a name a source that has none creates nothing', function () {
+    makeCard(['name' => 'Alpha']);
+
+    $result = (new DeckImporter)->fromContent("Deck\n1 | Alpha\n", User::factory()->create(), null, DeckFormat::Premier);
+
+    expect($result['deck'])->toBeNull()
+        ->and($result['error'])->toContain('non ha un nome')
+        ->and(Deck::count())->toBe(0);
+});

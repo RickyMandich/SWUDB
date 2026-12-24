@@ -61,6 +61,8 @@
 | — | [Dark mode UI](todo/darkModeUi.md) | ✅ chiuso |
 
 ## Modifiche piccole (senza piano)
+- [x] Import mazzi (2026-12-24): col nome lasciato vuoto si usa quello del mazzo importato (con `(2)`, `(3)`... se già usato); test e README aggiornati
+- [ ] Da provare a mano dopo il deploy: import da un link di swudb.com senza scrivere il nome
 - [ ] Da decidere: nelle ristampe il riconoscimento è per nome e statistiche; se sbaglia qualcosa, salvare in import il legame tra le stampe della stessa carta
 - [x] Filtro per espansione (2026-12-22): filtrando per un set di sole promo non si hanno più 0 risultati; test in `tests/Feature/Cards/ExpansionFilterTest.php`, README aggiornato
 - [ ] Da provare a mano dopo il deploy: un set di sole promo in `/carte`, in `/collezione` e nell'editor mazzi

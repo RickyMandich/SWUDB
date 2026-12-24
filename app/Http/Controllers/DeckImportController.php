@@ -25,7 +25,8 @@ class DeckImportController extends Controller
     public function store(Request $request, DeckImporter $importer): RedirectResponse
     {
         $validated = $request->validate([
-            'name' => Deck::nameRules($request->user()->id),
+            // nome lasciato vuoto: si usa quello del mazzo importato
+            'name' => $request->filled('name') ? Deck::nameRules($request->user()->id) : ['nullable'],
             'format' => ['required', Rule::enum(DeckFormat::class)],
             'is_public' => ['boolean'],
             'file' => ['required_without:url', 'nullable', 'file', 'extensions:txt,json', 'max:2048'], // KB
@@ -37,8 +38,8 @@ class DeckImportController extends Controller
         $isPublic = $request->boolean('is_public');
 
         $result = $request->hasFile('file')
-            ? $importer->fromContent($request->file('file')->get(), $owner, $validated['name'], $format, $isPublic)
-            : $importer->fromUrl($validated['url'], $owner, $validated['name'], $format, $isPublic);
+            ? $importer->fromContent($request->file('file')->get(), $owner, $validated['name'] ?? null, $format, $isPublic)
+            : $importer->fromUrl($validated['url'], $owner, $validated['name'] ?? null, $format, $isPublic);
 
         if ($result['deck'] === null) {
             return back()->withInput()
