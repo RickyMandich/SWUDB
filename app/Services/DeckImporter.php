@@ -10,10 +10,13 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 
 class DeckImporter
 {
     private const MAX_BYTES = 1_048_576; // 1 MB: un mazzo pesa pochi KB
+
+    private const NO_NAME = 'Il mazzo da importare non ha un nome: scrivilo nel campo "Nome del mazzo".';
 
     /**
      * Imports a deck from raw content (JSON or TXT, detected from the content itself)
@@ -23,12 +26,17 @@ class DeckImporter
      *                                                                                                 deck = il mazzo creato (null se non è stata riconosciuta nessuna carta), notFound = righe/id non risolti,
      *                                                                                                 error = motivo del fallimento (null se deck non è null)
      */
-    public function fromContent(string $content, User $owner, string $name, DeckFormat $format, bool $isPublic = false): array
+    public function fromContent(string $content, User $owner, ?string $name, DeckFormat $format, bool $isPublic = false): array
     {
         $source = $this->readContent($content);
 
         if ($source['error'] !== null) {
             return $this->failure($source['error'], $source['notFound']);
+        }
+
+        $name ??= $this->freeName($source['name'], $owner);
+        if ($name === null) {
+            return $this->failure(self::NO_NAME, $source['notFound']);
         }
 
         return $this->persist($source['quantities'], $source['notFound'], $source['sideboard'], $owner, $name, $format, $isPublic);
@@ -42,7 +50,7 @@ class DeckImporter
      *
      * @return array{deck: ?Deck, notFound: array<int, string>, error: ?string}
      */
-    public function fromUrl(string $url, User $owner, string $name, DeckFormat $format, bool $isPublic = false): array
+    public function fromUrl(string $url, User $owner, ?string $name, DeckFormat $format, bool $isPublic = false): array
     {
         $origin = null;
 
@@ -55,6 +63,11 @@ class DeckImporter
 
         if ($source['error'] !== null) {
             return $this->failure($source['error'], $source['notFound']);
+        }
+
+        $name ??= $this->freeName($source['name'], $owner);
+        if ($name === null) {
+            return $this->failure(self::NO_NAME, $source['notFound']);
         }
 
         return $this->persist($source['quantities'], $source['notFound'], $source['sideboard'], $owner, $name, $format, $isPublic, [
@@ -116,6 +129,39 @@ class DeckImporter
         return ['deck' => $next, 'changed' => true] + $result;
     }
 
+    /**
+     * Deck name written in the JSON: `metadata.name` (official format) or `deckName` (native swudb.com)
+     * Nome del mazzo scritto nel JSON: `metadata.name` (formato ufficiale) o `deckName` (nativo di swudb.com)
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function jsonName(array $data): ?string
+    {
+        $name = data_get($data, 'metadata.name') ?? data_get($data, 'deckName');
+
+        return is_string($name) ? $name : null;
+    }
+
+    /**
+     * Turns the source's name into a valid one, not yet used by the owner ("X", "X (2)", "X (3)"...); null if there is none
+     * Rende il nome della sorgente valido e non ancora usato dal proprietario ("X", "X (2)", "X (3)"...); null se manca
+     */
+    private function freeName(?string $sourceName, User $owner): ?string
+    {
+        // gli stessi caratteri vietati da Deck::nameRules()
+        $base = trim(Str::limit(trim(preg_replace('~[/\\\\?#]~', '-', $sourceName ?? '')), 240, ''));
+        if ($base === '') {
+            return null;
+        }
+
+        $name = $base;
+        for ($n = 2; Deck::where('user_id', $owner->id)->where('name', $name)->exists(); $n++) {
+            $name = "{$base} ({$n})";
+        }
+
+        return $name;
+    }
+
     /** Whether the link points to this site / Se il link punta a questo sito */
     private function isOwnUrl(string $url): bool
     {
@@ -143,7 +189,7 @@ class DeckImporter
     }
 
     /**
-     * @return array{quantities: array<string, int>, notFound: array<int, string>, sideboard: array<string, int>, error: ?string}
+     * @return array{quantities: array<string, int>, notFound: array<int, string>, sideboard: array<string, int>, error: ?string, name: ?string}
      */
     private function readDeck(?Deck $deck, User $viewer): array
     {
@@ -156,11 +202,11 @@ class DeckImporter
 
         $sideboard = array_map(fn (array $pivot) => $pivot['quantity'], $deck->sideboardQuantities());
 
-        return $this->source($quantities, sideboard: $sideboard, error: $quantities === [] && $sideboard === [] ? 'Il mazzo di origine è vuoto.' : null);
+        return $this->source($quantities, sideboard: $sideboard, error: $quantities === [] && $sideboard === [] ? 'Il mazzo di origine è vuoto.' : null, name: $deck->name);
     }
 
     /**
-     * @return array{quantities: array<string, int>, notFound: array<int, string>, sideboard: array<string, int>, error: ?string}
+     * @return array{quantities: array<string, int>, notFound: array<int, string>, sideboard: array<string, int>, error: ?string, name: ?string}
      */
     private function readUrl(string $url): array
     {
@@ -170,7 +216,7 @@ class DeckImporter
     }
 
     /**
-     * @return array{quantities: array<string, int>, notFound: array<int, string>, sideboard: array<string, int>, error: ?string}
+     * @return array{quantities: array<string, int>, notFound: array<int, string>, sideboard: array<string, int>, error: ?string, name: ?string}
      */
     private function readContent(string $content): array
     {
@@ -195,17 +241,17 @@ class DeckImporter
 
         $empty = $quantities['main'] === [] && $quantities['side'] === [];
 
-        return $this->source($quantities['main'], $notFound, $quantities['side'], $empty ? 'Nessuna carta riconosciuta nel file.' : null);
+        return $this->source($quantities['main'], $notFound, $quantities['side'], $empty ? 'Nessuna carta riconosciuta nel file.' : null, is_array($data) ? $this->jsonName($data) : null);
     }
 
     /**
      * @param  array<string, int>  $quantities
      * @param  array<int, string>  $notFound
-     * @return array{quantities: array<string, int>, notFound: array<int, string>, sideboard: array<string, int>, error: ?string}
+     * @return array{quantities: array<string, int>, notFound: array<int, string>, sideboard: array<string, int>, error: ?string, name: ?string}
      */
-    private function source(array $quantities, array $notFound = [], array $sideboard = [], ?string $error = null): array
+    private function source(array $quantities, array $notFound = [], array $sideboard = [], ?string $error = null, ?string $name = null): array
     {
-        return compact('quantities', 'notFound', 'sideboard', 'error');
+        return compact('quantities', 'notFound', 'sideboard', 'error', 'name');
     }
 
     /**

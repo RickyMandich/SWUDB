@@ -26,7 +26,10 @@
                     <div>
                         <x-input-label for="name" value="Nome del mazzo" />
                         <x-text-input id="name" name="name" type="text" class="mt-1 block w-full"
-                            :value="old('name')" required autofocus />
+                            :value="old('name')" autofocus />
+                        <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                            Se lo lasci vuoto si usa il nome del mazzo che stai importando (i file TXT non lo contengono).
+                        </p>
                         <x-input-error :messages="$errors->get('name')" class="mt-2" />
                     </div>
 
