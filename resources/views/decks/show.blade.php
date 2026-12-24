@@ -9,10 +9,16 @@
         'Eventi' => 3,
     ];
 
+    $sideboard = $deck->sideboard->sortBy([['cost', 'asc'], ['name', 'asc']]);
+
     $groups = $body
         ->groupBy('type')
         ->sortBy(fn($cards, $key) => $groupOrder[$key] ?? 99)
         ->map(fn($g) => $g->sortBy([['cost', 'asc'], ['name', 'asc']]));
+
+    if ($sideboard->isNotEmpty()) {
+        $groups->put('Sideboard', $sideboard); // in coda, con la stessa grafica degli altri gruppi
+    }
 @endphp
 @php
     // anteprima del link (solo mazzi pubblici): arte del primo leader e, nel testo, leader e base
@@ -149,6 +155,9 @@
                 </div>
                 <p class="mt-4 text-sm text-gray-500 dark:text-gray-400">
                     {{ $deck->format->label() }} · {{ $body->sum('pivot.quantity') }} carte
+                    @if ($sideboard->isNotEmpty())
+                        · sideboard {{ $sideboard->sum('pivot.quantity') }}
+                    @endif
                 </p>
             </x-bladewind.card>
 

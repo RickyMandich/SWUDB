@@ -13,6 +13,7 @@ class DeckResource extends JsonResource
             'format' => $this->format->value,
             'is_public' => (bool) $this->is_public,
             'cards' => $this->cards->map(fn ($c) => [...(new CardResource($c))->resolve(), 'quantity' => $c->pivot->quantity]),
+            'sideboard' => $this->sideboard->map(fn ($c) => [...(new CardResource($c))->resolve(), 'quantity' => $c->pivot->quantity]),
             'version' => $this->version,
         ];
     }

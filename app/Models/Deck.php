@@ -73,6 +73,8 @@ class Deck extends Model
             $next->cards()->attach($this->cards()->get()
                 ->mapWithKeys(fn (Card $card) => [$card->id => ['quantity' => $card->pivot->quantity]])->all());
 
+            $next->sideboard()->attach($this->sideboardQuantities());
+
             CardLoan::where('user_id', $this->user_id)->where('deck_id', $this->id)->update(['deck_id' => $next->id]);
 
             return $next;
@@ -116,6 +118,29 @@ class Deck extends Model
             ->using(DeckCard::class)
             ->withPivot('quantity')
             ->withTimestamps();
+    }
+
+    /**
+     * Sideboard cards: a separate table, so `cards()` stays the main deck only
+     * Carte della sideboard: tabella a parte, così `cards()` resta il solo mazzo principale
+     */
+    public function sideboard()
+    {
+        return $this->belongsToMany(Card::class, 'deck_sideboard_cards', 'deck_id', 'card_id')
+            ->withPivot('quantity')
+            ->withTimestamps();
+    }
+
+    /**
+     * Sideboard as `[card_id => ['quantity' => n]]`, ready for attach()/sync()
+     * Sideboard come `[card_id => ['quantity' => n]]`, pronta per attach()/sync()
+     *
+     * @return array<string, array{quantity: int}>
+     */
+    public function sideboardQuantities(): array
+    {
+        return $this->sideboard()->get()
+            ->mapWithKeys(fn (Card $card) => [$card->id => ['quantity' => (int) $card->pivot->quantity]])->all();
     }
 
     /**

@@ -41,6 +41,10 @@ class TwinSunsFormatValidator implements DeckFormatValidator
             }
         }
 
+        if ($deck->sideboard->isNotEmpty()) {
+            $errors[] = 'Il formato Twin Suns non ammette la sideboard.';
+        }
+
         return $errors;
     }
 }

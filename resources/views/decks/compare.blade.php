@@ -109,6 +109,18 @@
                     @endforelse
                 </x-bladewind.card>
 
+                @if ($c['sideboard'])
+                    <x-bladewind.card class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
+                        <h3 class="mb-2 font-semibold text-gray-800 dark:text-gray-100">Sideboard</h3>
+                        @foreach ($c['sideboard'] as $row)
+                            <div class="flex justify-between gap-4 py-1 text-sm text-gray-800 dark:text-gray-200">
+                                <a class="hover:underline" href="{{ $cardLink($row['card']) }}">{{ $row['card']->name }}</a>
+                                <span class="font-semibold">A ×{{ $row['a'] }} · B ×{{ $row['b'] }}</span>
+                            </div>
+                        @endforeach
+                    </x-bladewind.card>
+                @endif
+
                 {{-- In comune: richiudibile --}}
                 <x-bladewind.card class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
                     <div x-data="{ open: false }">

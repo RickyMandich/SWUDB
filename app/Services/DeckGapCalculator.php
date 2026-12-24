@@ -52,7 +52,7 @@ class DeckGapCalculator
         // Gli altri mazzi assemblati dell'utente (escluso quello che si sta guardando) prendono per primi dai serbatoi condivisi
         $takenByOthers = [];
         $otherDecks = [];
-        $others = Deck::with('cards')->where('user_id', $user->id)->where('assembled', true)
+        $others = Deck::with('cards', 'sideboard')->where('user_id', $user->id)->where('assembled', true)
             ->where('id', '!=', $deck->id)
             // le altre versioni dello stesso mazzo sono lo stesso mazzo fisico, non "un altro mazzo"
             ->when($deck->user_id === $user->id, fn ($q) => $q->where('name', '!=', $deck->name))
@@ -118,14 +118,14 @@ class DeckGapCalculator
     }
 
     /**
-     * Copies a deck asks for, per ORIGINAL card (the deck has only originals; an old deck holding a variant id is brought back to its original)
-     * Copie che un mazzo richiede, per carta ORIGINALE (il mazzo ha solo originali; un mazzo vecchio con l'id di una variante si riconduce comunque all'originale)
+     * Copies a deck asks for (main deck + sideboard), per ORIGINAL card (the deck has only originals; an old deck holding a variant id is brought back to its original)
+     * Copie che un mazzo richiede (mazzo + sideboard), per carta ORIGINALE (il mazzo ha solo originali; un mazzo vecchio con l'id di una variante si riconduce comunque all'originale)
      *
      * @return \Illuminate\Support\Collection<string, int>
      */
     protected function requiredCopies(Deck $deck)
     {
-        return $deck->cards
+        return $deck->cards->toBase()->concat($deck->sideboard)
             ->groupBy(fn ($card) => $card->original_card_id ?? $card->id)
             ->map(fn ($cards) => $cards->sum(fn ($card) => (int) $card->pivot->quantity));
     }

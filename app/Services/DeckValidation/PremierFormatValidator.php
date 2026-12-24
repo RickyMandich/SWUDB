@@ -7,6 +7,8 @@ use App\Models\Expansion;
 
 class PremierFormatValidator implements DeckFormatValidator
 {
+    use ValidatesSideboard;
+
     public function validate(Deck $deck): array
     {
         $errors = [];
@@ -35,6 +37,6 @@ class PremierFormatValidator implements DeckFormatValidator
             }
         }
 
-        return $errors;
+        return array_merge($errors, $this->sideboardErrors($deck, $validExpansions));
     }
 }

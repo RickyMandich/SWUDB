@@ -289,7 +289,7 @@ class DeckController extends Controller
         $deck = $this->resolveDeck($username, $deckname, $version);
         Gate::authorize('view', $deck);
 
-        $deck->load(['cards.aspects', 'cards.traits', 'leaders', 'baseCard', 'user', 'tags']);
+        $deck->load(['cards.aspects', 'cards.traits', 'sideboard', 'leaders', 'baseCard', 'user', 'tags']);
         $validationErrors = DeckFormatValidatorFactory::make($deck->format)->validate($deck);
         $isLatest = ! $deck->nextVersion()->exists();
         $stats = $this->getDeckStatisticsData($deck);
@@ -414,7 +414,7 @@ class DeckController extends Controller
         $deck = $this->resolveDeck($username, $deckname);
         Gate::authorize('update', $deck);
 
-        $deck->load(['cards.aspects', 'cards.traits', 'leaders', 'baseCard', 'user']);
+        $deck->load(['cards.aspects', 'cards.traits', 'sideboard.aspects', 'leaders', 'baseCard', 'user']);
 
         $options = $search->filterOptions();
         $options['types'] = collect(Card::DECK_TYPES); // niente segnalini tra i badge del filtro
@@ -439,6 +439,7 @@ class DeckController extends Controller
             'cards' => ['nullable', 'array'],
             'cards.*.card_id' => ['required_with:cards', Rule::exists('cards', 'id')->whereNull('original_card_id')],
             'cards.*.quantity' => ['required_with:cards', 'integer', 'min:0'],
+            'cards.*.sideboard' => ['nullable', 'integer', 'min:0', 'max:65535'],
         ]);
 
         $syncData = collect($validated['cards'] ?? [])
@@ -447,7 +448,16 @@ class DeckController extends Controller
             ->map(fn ($item) => ['quantity' => (int) $item['quantity']])
             ->all();
 
-        $deck->cards()->sync($syncData);
+        $sideboardData = collect($validated['cards'] ?? [])
+            ->filter(fn ($item) => (int) ($item['sideboard'] ?? 0) > 0)
+            ->keyBy('card_id')
+            ->map(fn ($item) => ['quantity' => (int) $item['sideboard']])
+            ->all();
+
+        DB::transaction(function () use ($deck, $syncData, $sideboardData) {
+            $deck->cards()->sync($syncData);
+            $deck->sideboard()->sync($sideboardData);
+        });
 
         $errors = DeckFormatValidatorFactory::make($deck->format)->validate($deck->fresh());
 
@@ -487,6 +497,7 @@ class DeckController extends Controller
         Gate::authorize('update', $deck);
 
         $deck->cards()->detach($card->id);
+        $deck->sideboard()->detach($card->id);
 
         return back();
     }
@@ -534,10 +545,6 @@ class DeckController extends Controller
         }
 
         $warnings = $result['notFound'];
-        if ($result['sideboardIgnored'] > 0) {
-            $warnings[] = "Sideboard non supportata: {$result['sideboardIgnored']} carte ignorate.";
-        }
-
         if (! $result['changed']) {
             return $back->with('status', 'Il mazzo è già allineato alla sorgente.')->with('import-warnings', $warnings);
         }
@@ -663,6 +670,7 @@ class DeckController extends Controller
             $copy->cards()->attach(
                 $source->cards->mapWithKeys(fn (Card $card) => [$card->id => ['quantity' => $card->pivot->quantity]])->all()
             );
+            $copy->sideboard()->attach($source->sideboardQuantities());
 
             return $copy;
         });
@@ -685,7 +693,7 @@ class DeckController extends Controller
 
         // totali in copie, sempre mostrati sopra le liste qualunque sia la modalità
         $summary = [
-            'needed' => (int) $deck->cards->sum('pivot.quantity'),
+            'needed' => array_sum($gap['needed']),
             'present' => array_sum($gap['present']),
             'proxy' => array_sum($gap['proxy']),
             'loaned' => array_sum($gap['loaned']),

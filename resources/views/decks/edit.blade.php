@@ -1,11 +1,15 @@
 @php
-    $rows = $deck->cards
+    // una riga per carta, con le copie nel mazzo e quelle in sideboard
+    $mainQty = $deck->cards->pluck('pivot.quantity', 'id');
+    $sideQty = $deck->sideboard->pluck('pivot.quantity', 'id');
+    $rows = $deck->cards->toBase()->concat($deck->sideboard)->unique('id')
         ->map(
             fn($c) => [
                 'card_id' => $c->id,
                 'name' => $c->title ? "{$c->name}, {$c->title}" : $c->name,
                 'type' => $c->type,
-                'quantity' => (int) $c->pivot->quantity,
+                'quantity' => (int) ($mainQty[$c->id] ?? 0),
+                'sideboard' => (int) ($sideQty[$c->id] ?? 0),
                 'cost' => $c->cost,
                 'number' => $c->number,
                 'aspect_order' => $c->aspect_order_key,
@@ -103,6 +107,9 @@
                                 <button type="button"
                                     class="font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
                                     @click="add(card)">Aggiungi</button>
+                                <button type="button" x-show="allowsSideboard(card.type)"
+                                    class="font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
+                                    @click="add(card, 'sideboard')">Side</button>
                             </span>
                         </li>
                     </template>
@@ -120,60 +127,75 @@
                 @csrf
                 @method('PUT')
 
-                <x-bladewind.card class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
-                    <div class="mb-3 flex items-center justify-between">
-                        <h3 class="font-semibold text-gray-800 dark:text-gray-100">Carte nel mazzo</h3>
-                        <span class="text-xs text-gray-500 dark:text-gray-400"
-                            x-text="`${rows.length} tipi di carte`"></span>
+                {{-- Campi del form: una sola volta per carta, anche se sta sia nel mazzo sia in sideboard --}}
+                <template x-for="(row, i) in rows" :key="row.card_id">
+                    <div class="hidden">
+                        <input type="hidden" :name="`cards[${i}][card_id]`" :value="row.card_id">
+                        <input type="hidden" :name="`cards[${i}][quantity]`" :value="row.quantity">
+                        <input type="hidden" :name="`cards[${i}][sideboard]`" :value="row.sideboard">
                     </div>
+                </template>
 
-                    <p x-show="!rows.length" class="text-sm text-gray-500 dark:text-gray-400">Il mazzo è vuoto: cerca
-                        una carta qui sopra.</p>
-                    <ul class="divide-y divide-gray-200 dark:divide-gray-700">
-                        {{-- Riga-carta inline con tipi allineati e link cliccabile --}}
-                        <template x-for="(row, i) in rows" :key="row.card_id">
-                            <li class="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm text-gray-800 dark:text-gray-100">
-                                <input type="hidden" :name="`cards[${i}][card_id]`" :value="row.card_id">
-                                <input type="hidden" :name="`cards[${i}][quantity]`" :value="row.quantity">
+                @foreach (['quantity' => 'Carte nel mazzo', 'sideboard' => 'Sideboard'] as $zone => $zoneTitle)
+                    @php $other = $zone === 'quantity' ? 'sideboard' : 'quantity'; @endphp
+                    {{-- In Twin Suns la sideboard si vede solo se ha già carte (da togliere) --}}
+                    <div @if ($zone === 'sideboard') x-show="format !== 'twin_suns' || zoneRows('sideboard').length" @endif>
+                    <x-bladewind.card class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
+                        <div class="mb-3 flex items-center justify-between">
+                            <h3 class="font-semibold text-gray-800 dark:text-gray-100">{{ $zoneTitle }}</h3>
+                            <span class="text-xs text-gray-500 dark:text-gray-400"
+                                x-text="`${total_in('{{ $zone }}')} carte`"></span>
+                        </div>
 
-                                {{-- Nome carta come link con anteprima al passaggio / tocco --}}
-                                {{-- Su telefono il nome occupa tutta la riga, tipo e quantità vanno sotto --}}
-                                <div class="w-full min-w-0 sm:w-auto sm:flex-1 sm:pr-2">
-                                    <a :href="row.url" target="_blank"
-                                        class="text-gray-800 hover:underline dark:text-gray-100 font-medium block sm:truncate"
-                                        @mouseenter="showHover(row.image, row.name, $event)"
-                                        @mousemove="moveHover($event)" @mouseleave="hideHover()"
-                                        @click="handleCardClick(row.image, row.name, row.url, $event)"
-                                        x-text="row.name">
-                                    </a>
-                                </div>
+                        <p x-show="!zoneRows('{{ $zone }}').length" class="text-sm text-gray-500 dark:text-gray-400">
+                            {{ $zone === 'quantity' ? 'Il mazzo è vuoto: cerca una carta qui sopra.' : 'Sideboard vuota: massimo 10 carte, niente leader e basi.' }}
+                        </p>
+                        <ul class="divide-y divide-gray-200 dark:divide-gray-700">
+                            <template x-for="row in zoneRows('{{ $zone }}')" :key="row.card_id">
+                                <li class="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm text-gray-800 dark:text-gray-100">
+                                    {{-- Nome carta come link con anteprima al passaggio / tocco --}}
+                                    {{-- Su telefono il nome occupa tutta la riga, tipo e quantità vanno sotto --}}
+                                    <div class="w-full min-w-0 sm:w-auto sm:flex-1 sm:pr-2">
+                                        <a :href="row.url" target="_blank"
+                                            class="text-gray-800 hover:underline dark:text-gray-100 font-medium block sm:truncate"
+                                            @mouseenter="showHover(row.image, row.name, $event)"
+                                            @mousemove="moveHover($event)" @mouseleave="hideHover()"
+                                            @click="handleCardClick(row.image, row.name, row.url, $event)"
+                                            x-text="row.name">
+                                        </a>
+                                    </div>
 
-                                {{-- Tipo carta con larghezza fissa: allineamento verticale coerente indipendentemente dal nome --}}
-                                <div class="w-28 shrink-0 text-left text-gray-500 dark:text-gray-400 text-sm"
-                                    x-text="row.type"></div>
+                                    {{-- Tipo carta con larghezza fissa: allineamento verticale coerente indipendentemente dal nome --}}
+                                    <div class="w-28 shrink-0 text-left text-gray-500 dark:text-gray-400 text-sm"
+                                        x-text="row.type"></div>
 
-                                {{-- Controlli quantità e rimozione --}}
-                                <div class="ml-auto flex items-center justify-end gap-2 shrink-0 w-36">
-                                    {{-- Leader e base restano a quantità 1: niente +/- --}}
-                                    <template x-if="!['Leader', 'Base'].includes(row.type)">
-                                        <span class="flex items-center gap-1.5">
-                                            <button type="button"
-                                                class="w-6 h-6 flex items-center justify-center font-bold text-gray-600 hover:bg-gray-200 dark:text-gray-300 dark:hover:bg-gray-700 rounded transition-colors"
-                                                @click="row.quantity = Math.max(1, row.quantity - 1)">−</button>
-                                            <span class="w-5 text-center font-semibold" x-text="row.quantity"></span>
-                                            <button type="button"
-                                                class="w-6 h-6 flex items-center justify-center font-bold text-gray-600 hover:bg-gray-200 dark:text-gray-300 dark:hover:bg-gray-700 rounded transition-colors"
-                                                @click="row.quantity++">+</button>
-                                        </span>
-                                    </template>
-                                    <button type="button"
-                                        class="text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 hover:underline ml-2"
-                                        @click="rows.splice(i, 1)">Rimuovi</button>
-                                </div>
-                            </li>
-                        </template>
-                    </ul>
-                </x-bladewind.card>
+                                    {{-- Controlli quantità, spostamento e rimozione --}}
+                                    <div class="ml-auto flex items-center justify-end gap-2 shrink-0">
+                                        {{-- Leader e base restano a quantità 1: niente +/- --}}
+                                        <template x-if="!['Leader', 'Base'].includes(row.type)">
+                                            <span class="flex items-center gap-1.5">
+                                                <button type="button"
+                                                    class="w-6 h-6 flex items-center justify-center font-bold text-gray-600 hover:bg-gray-200 dark:text-gray-300 dark:hover:bg-gray-700 rounded transition-colors"
+                                                    @click="row.{{ $zone }} = Math.max(1, row.{{ $zone }} - 1)">−</button>
+                                                <span class="w-5 text-center font-semibold" x-text="row.{{ $zone }}"></span>
+                                                <button type="button"
+                                                    class="w-6 h-6 flex items-center justify-center font-bold text-gray-600 hover:bg-gray-200 dark:text-gray-300 dark:hover:bg-gray-700 rounded transition-colors"
+                                                    @click="row.{{ $zone }}++">+</button>
+                                            </span>
+                                        </template>
+                                        <button type="button" @if ($zone === 'quantity') x-show="allowsSideboard(row.type)" @endif
+                                            class="text-indigo-600 dark:text-indigo-400 hover:underline ml-2"
+                                            @click="move(row, '{{ $zone }}', '{{ $other }}')">{{ $zone === 'quantity' ? '→ Side' : '→ Mazzo' }}</button>
+                                        <button type="button"
+                                            class="text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 hover:underline ml-2"
+                                            @click="remove(row, '{{ $zone }}')">Rimuovi</button>
+                                    </div>
+                                </li>
+                            </template>
+                        </ul>
+                    </x-bladewind.card>
+                    </div>
+                @endforeach
 
                 {{-- Pulsante unico di salvataggio in basso con avviso modifiche non salvate --}}
                 <div class="flex items-center justify-end gap-3">
@@ -401,11 +423,35 @@
                     }
                 },
 
-                add(card) {
+                allowsSideboard(type) {
+                    return this.format !== 'twin_suns' && !['Leader', 'Base'].includes(type);
+                },
+
+                zoneRows(zone) {
+                    return this.rows.filter((r) => r[zone] > 0);
+                },
+
+                total_in(zone) {
+                    return this.rows.filter((r) => !['Leader', 'Base'].includes(r.type)).reduce((sum, r) => sum + r[zone], 0);
+                },
+
+                // sposta una copia tra mazzo e sideboard
+                move(row, from, to) {
+                    row[from]--;
+                    row[to]++;
+                },
+
+                remove(row, zone) {
+                    row[zone] = 0;
+                    if (!row.quantity && !row.sideboard) this.rows.splice(this.rows.indexOf(row), 1);
+                },
+
+                add(card, zone = 'quantity') {
                     const single = ['Leader', 'Base'].includes(card.type);
                     const existing = this.rows.find((r) => r.card_id === card.id);
                     if (existing) {
-                        if (!single) existing.quantity++;
+                        if (!single) existing[zone]++;
+                        else existing.quantity = 1;
                         return;
                     }
                     if (single) {
@@ -420,7 +466,8 @@
                         card_id: card.id,
                         name: card.title ? `${card.name}, ${card.title}` : card.name,
                         type: card.type,
-                        quantity: 1,
+                        quantity: zone === 'quantity' ? 1 : 0,
+                        sideboard: zone === 'sideboard' ? 1 : 0,
                         cost: card.cost,
                         number: card.number,
                         aspect_order: card.aspect_order || '',
@@ -482,7 +529,7 @@
                 snapshot() {
                     return JSON.stringify(
                         this.rows
-                        .map((r) => [r.card_id, r.quantity])
+                        .map((r) => [r.card_id, r.quantity, r.sideboard])
                         .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
                     );
                 },

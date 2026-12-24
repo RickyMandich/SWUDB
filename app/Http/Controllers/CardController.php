@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Card;
 use App\Models\Deck;
-use App\Models\DeckCard;
 use App\Services\CardSearch;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -50,11 +49,13 @@ class CardController extends Controller
 
         // Mazzi che usano la carta: solo l'ultima versione e solo quelli che chi guarda può vedere (i mazzi hanno solo originali)
         $usedIn = Deck::latestVersions()->visibleTo($request->user())
-            ->whereHas('cards', fn ($q) => $q->where('cards.id', $base->id));
+            ->where(fn ($q) => $q->whereHas('cards', fn ($c) => $c->where('cards.id', $base->id))
+                ->orWhereHas('sideboard', fn ($c) => $c->where('cards.id', $base->id)));
         $decksCount = (clone $usedIn)->count();
         $decks = $usedIn->with(['user', 'leaders'])
             ->select('decks.*')
-            ->addSelect(['copies' => DeckCard::select('quantity')->whereColumn('deck_id', 'decks.id')->where('card_id', $base->id)->limit(1)])
+            // copie tra mazzo e sideboard
+            ->selectRaw('COALESCE((SELECT quantity FROM deck_cards WHERE deck_id = decks.id AND card_id = ?), 0) + COALESCE((SELECT quantity FROM deck_sideboard_cards WHERE deck_id = decks.id AND card_id = ?), 0) as copies', [$base->id, $base->id])
             ->orderByDesc('copies')
             ->latest('decks.updated_at')
             ->limit(self::USED_IN_DECKS_LIMIT)

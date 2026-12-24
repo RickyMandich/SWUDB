@@ -19,16 +19,16 @@ class DeckImporter
      * Imports a deck from raw content (JSON or TXT, detected from the content itself)
      * Importa un mazzo da un contenuto grezzo (JSON o TXT, rilevato dal contenuto stesso)
      *
-     * @return array{deck: ?Deck, notFound: array<int, string>, sideboardIgnored: int, error: ?string}
+     * @return array{deck: ?Deck, notFound: array<int, string>, error: ?string}
      *                                                                                                 deck = il mazzo creato (null se non è stata riconosciuta nessuna carta), notFound = righe/id non risolti,
-     *                                                                                                 sideboardIgnored = copie di sideboard scartate, error = motivo del fallimento (null se deck non è null)
+     *                                                                                                 error = motivo del fallimento (null se deck non è null)
      */
     public function fromContent(string $content, User $owner, string $name, DeckFormat $format, bool $isPublic = false): array
     {
         $source = $this->readContent($content);
 
         if ($source['error'] !== null) {
-            return $this->failure($source['error'], $source['notFound'], $source['sideboard']);
+            return $this->failure($source['error'], $source['notFound']);
         }
 
         return $this->persist($source['quantities'], $source['notFound'], $source['sideboard'], $owner, $name, $format, $isPublic);
@@ -40,7 +40,7 @@ class DeckImporter
      * Importa un mazzo da un link e se lo ricorda, così si può aggiornare. Il link di un mazzo di questo sito
      * si legge dal database (copia di quel mazzo); tutto il resto si scarica
      *
-     * @return array{deck: ?Deck, notFound: array<int, string>, sideboardIgnored: int, error: ?string}
+     * @return array{deck: ?Deck, notFound: array<int, string>, error: ?string}
      */
     public function fromUrl(string $url, User $owner, string $name, DeckFormat $format, bool $isPublic = false): array
     {
@@ -54,7 +54,7 @@ class DeckImporter
         }
 
         if ($source['error'] !== null) {
-            return $this->failure($source['error'], $source['notFound'], $source['sideboard']);
+            return $this->failure($source['error'], $source['notFound']);
         }
 
         return $this->persist($source['quantities'], $source['notFound'], $source['sideboard'], $owner, $name, $format, $isPublic, [
@@ -70,7 +70,7 @@ class DeckImporter
      *
      * @param  Deck  $deck  ultima versione di un mazzo con `source_url`
      * @param  User  $user  chi chiede l'aggiornamento (deve poter vedere la sorgente)
-     * @return array{deck: ?Deck, changed: bool, notFound: array<int, string>, sideboardIgnored: int, error: ?string}
+     * @return array{deck: ?Deck, changed: bool, notFound: array<int, string>, error: ?string}
      */
     public function refresh(Deck $deck, User $user): array
     {
@@ -83,7 +83,7 @@ class DeckImporter
             $source = $this->readUrl($deck->source_url);
         }
 
-        $result = ['deck' => null, 'changed' => false, 'notFound' => $source['notFound'], 'sideboardIgnored' => $source['sideboard'], 'error' => $source['error']];
+        $result = ['deck' => null, 'changed' => false, 'notFound' => $source['notFound'], 'error' => $source['error']];
 
         if ($source['error'] !== null) {
             return $result;
@@ -91,18 +91,23 @@ class DeckImporter
 
         $current = $deck->cards()->get()->mapWithKeys(fn (Card $card) => [$card->id => (int) $card->pivot->quantity])->all();
         $wanted = $source['quantities'];
+        $currentSide = array_map(fn (array $pivot) => $pivot['quantity'], $deck->sideboardQuantities());
+        $wantedSide = $source['sideboard'];
         ksort($current);
         ksort($wanted);
+        ksort($currentSide);
+        ksort($wantedSide);
 
-        if ($current === $wanted) {
+        if ($current === $wanted && $currentSide === $wantedSide) {
             $deck->update(['source_synced_at' => now()]);
 
             return ['deck' => $deck] + $result;
         }
 
-        $next = DB::transaction(function () use ($deck, $wanted) {
+        $next = DB::transaction(function () use ($deck, $wanted, $wantedSide) {
             $next = $deck->createNextVersion();
-            $next->cards()->sync(collect($wanted)->map(fn (int $quantity) => ['quantity' => $quantity])->all());
+            $next->cards()->sync($this->pivotRows($wanted));
+            $next->sideboard()->sync($this->pivotRows($wantedSide));
             $next->update(['source_synced_at' => now()]);
 
             return $next;
@@ -138,7 +143,7 @@ class DeckImporter
     }
 
     /**
-     * @return array{quantities: array<string, int>, notFound: array<int, string>, sideboard: int, error: ?string}
+     * @return array{quantities: array<string, int>, notFound: array<int, string>, sideboard: array<string, int>, error: ?string}
      */
     private function readDeck(?Deck $deck, User $viewer): array
     {
@@ -149,11 +154,13 @@ class DeckImporter
 
         $quantities = $deck->cards()->get()->mapWithKeys(fn (Card $card) => [$card->id => (int) $card->pivot->quantity])->all();
 
-        return $this->source($quantities, error: $quantities === [] ? 'Il mazzo di origine è vuoto.' : null);
+        $sideboard = array_map(fn (array $pivot) => $pivot['quantity'], $deck->sideboardQuantities());
+
+        return $this->source($quantities, sideboard: $sideboard, error: $quantities === [] && $sideboard === [] ? 'Il mazzo di origine è vuoto.' : null);
     }
 
     /**
-     * @return array{quantities: array<string, int>, notFound: array<int, string>, sideboard: int, error: ?string}
+     * @return array{quantities: array<string, int>, notFound: array<int, string>, sideboard: array<string, int>, error: ?string}
      */
     private function readUrl(string $url): array
     {
@@ -163,7 +170,7 @@ class DeckImporter
     }
 
     /**
-     * @return array{quantities: array<string, int>, notFound: array<int, string>, sideboard: int, error: ?string}
+     * @return array{quantities: array<string, int>, notFound: array<int, string>, sideboard: array<string, int>, error: ?string}
      */
     private function readContent(string $content): array
     {
@@ -171,28 +178,32 @@ class DeckImporter
 
         [$rows, $sideboard] = is_array($data) ? $this->parseJson($data) : $this->parseText($content);
 
-        $quantities = [];
+        $quantities = ['main' => [], 'side' => []];
         $notFound = [];
 
-        foreach ($rows as $row) {
-            if ($row['card'] === null) {
-                $notFound[] = $row['label'];
-            } elseif ($row['count'] > 0) {
-                // Se il file conteneva l'id di una variante/promo, si riconduce sempre all'originale
-                $cardId = $row['card']->original_card_id ?? $row['card']->id;
-                $quantities[$cardId] = ($quantities[$cardId] ?? 0) + $row['count'];
+        foreach (['main' => $rows, 'side' => $sideboard] as $part => $partRows) {
+            foreach ($partRows as $row) {
+                if ($row['card'] === null) {
+                    $notFound[] = $row['label'];
+                } elseif ($row['count'] > 0) {
+                    // Se il file conteneva l'id di una variante/promo, si riconduce sempre all'originale
+                    $cardId = $row['card']->original_card_id ?? $row['card']->id;
+                    $quantities[$part][$cardId] = ($quantities[$part][$cardId] ?? 0) + $row['count'];
+                }
             }
         }
 
-        return $this->source($quantities, $notFound, $sideboard, $quantities === [] ? 'Nessuna carta riconosciuta nel file.' : null);
+        $empty = $quantities['main'] === [] && $quantities['side'] === [];
+
+        return $this->source($quantities['main'], $notFound, $quantities['side'], $empty ? 'Nessuna carta riconosciuta nel file.' : null);
     }
 
     /**
      * @param  array<string, int>  $quantities
      * @param  array<int, string>  $notFound
-     * @return array{quantities: array<string, int>, notFound: array<int, string>, sideboard: int, error: ?string}
+     * @return array{quantities: array<string, int>, notFound: array<int, string>, sideboard: array<string, int>, error: ?string}
      */
-    private function source(array $quantities, array $notFound = [], int $sideboard = 0, ?string $error = null): array
+    private function source(array $quantities, array $notFound = [], array $sideboard = [], ?string $error = null): array
     {
         return compact('quantities', 'notFound', 'sideboard', 'error');
     }
@@ -258,7 +269,7 @@ class DeckImporter
 
     /**
      * @param  array<string, mixed>  $data  JSON decodificato (ufficiale o nativo di swudb.com)
-     * @return array{0: list<array{label: string, card: ?Card, count: int}>, 1: int} [righe, copie di sideboard]
+     * @return array{0: list<array{label: string, card: ?Card, count: int}>, 1: list<array{label: string, card: ?Card, count: int}>} [righe del mazzo, righe della sideboard]
      */
     private function parseJson(array $data): array
     {
@@ -276,22 +287,22 @@ class DeckImporter
             $entries[] = $entry;
         }
 
-        $rows = [];
-        foreach ($entries as $entry) {
+        $toRow = function (mixed $entry): array {
             $id = (string) ($entry['id'] ?? '');
-            $rows[] = ['label' => $id, 'card' => $this->findById($id), 'count' => (int) ($entry['count'] ?? 1)];
-        }
 
-        return [$rows, (int) collect($data['sideboard'] ?? [])->sum('count')];
+            return ['label' => $id, 'card' => $this->findById($id), 'count' => (int) ($entry['count'] ?? 1)];
+        };
+
+        return [array_map($toRow, $entries), array_map($toRow, array_values((array) ($data['sideboard'] ?? [])))];
     }
 
     /**
-     * @return array{0: list<array{label: string, card: ?Card, count: int}>, 1: int} [righe, copie di sideboard]
+     * @return array{0: list<array{label: string, card: ?Card, count: int}>, 1: list<array{label: string, card: ?Card, count: int}>} [righe del mazzo, righe della sideboard]
      */
     private function parseText(string $text): array
     {
         $rows = [];
-        $sideboard = 0;
+        $sideboard = [];
         $section = null;
 
         foreach (preg_split('/\R/', $text) as $line) {
@@ -313,14 +324,12 @@ class DeckImporter
                 continue;
             }
 
-            $count = (int) $m[1];
+            $row = ['label' => $line, 'card' => $this->findByText(trim($m[2]), trim($m[3] ?? '')), 'count' => (int) $m[1]];
             if ($section === 'Sideboard') {
-                $sideboard += $count;
-
-                continue;
+                $sideboard[] = $row;
+            } else {
+                $rows[] = $row;
             }
-
-            $rows[] = ['label' => $line, 'card' => $this->findByText(trim($m[2]), trim($m[3] ?? '')), 'count' => $count];
         }
 
         return [$rows, $sideboard];
@@ -405,11 +414,11 @@ class DeckImporter
      * @param  array<string, int>  $quantities
      * @param  array<int, string>  $notFound
      * @param  array<string, mixed>  $link  colonne `source_*` (vuoto per l'import da file)
-     * @return array{deck: ?Deck, notFound: array<int, string>, sideboardIgnored: int, error: ?string}
+     * @return array{deck: ?Deck, notFound: array<int, string>, error: ?string}
      */
-    private function persist(array $quantities, array $notFound, int $sideboard, User $owner, string $name, DeckFormat $format, bool $isPublic, array $link = [], ?Deck $origin = null): array
+    private function persist(array $quantities, array $notFound, array $sideboard, User $owner, string $name, DeckFormat $format, bool $isPublic, array $link = [], ?Deck $origin = null): array
     {
-        $deck = DB::transaction(function () use ($quantities, $owner, $name, $format, $isPublic, $link, $origin) {
+        $deck = DB::transaction(function () use ($quantities, $sideboard, $owner, $name, $format, $isPublic, $link, $origin) {
             $deck = Deck::create($link + [
                 'user_id' => $owner->id,
                 'name' => $name,
@@ -417,7 +426,8 @@ class DeckImporter
                 'is_public' => $isPublic,
                 'version' => 1,
             ]);
-            $deck->cards()->attach(collect($quantities)->map(fn (int $quantity) => ['quantity' => $quantity])->all());
+            $deck->cards()->attach($this->pivotRows($quantities));
+            $deck->sideboard()->attach($this->pivotRows($sideboard));
 
             if ($origin !== null) {
                 $deck->tags()->sync($origin->tags()->pluck('tags.id'));
@@ -426,15 +436,24 @@ class DeckImporter
             return $deck;
         });
 
-        return ['deck' => $deck, 'notFound' => $notFound, 'sideboardIgnored' => $sideboard, 'error' => null];
+        return ['deck' => $deck, 'notFound' => $notFound, 'error' => null];
     }
 
     /**
      * @param  array<int, string>  $notFound
-     * @return array{deck: null, notFound: array<int, string>, sideboardIgnored: int, error: ?string}
+     * @return array{deck: null, notFound: array<int, string>, error: ?string}
      */
-    private function failure(?string $error, array $notFound = [], int $sideboard = 0): array
+    private function failure(?string $error, array $notFound = []): array
     {
-        return ['deck' => null, 'notFound' => $notFound, 'sideboardIgnored' => $sideboard, 'error' => $error];
+        return ['deck' => null, 'notFound' => $notFound, 'error' => $error];
+    }
+
+    /**
+     * @param  array<string, int>  $quantities
+     * @return array<string, array{quantity: int}> righe per attach()/sync()
+     */
+    private function pivotRows(array $quantities): array
+    {
+        return array_map(fn (int $quantity) => ['quantity' => $quantity], $quantities);
     }
 }

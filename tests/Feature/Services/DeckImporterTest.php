@@ -27,6 +27,11 @@ function publicImporter(): DeckImporter
  * Quantities of a deck as [card id => quantity]
  * Quantità di un mazzo come [id carta => quantità]
  */
+function sideQuantities(Deck $deck): array
+{
+    return array_map(fn (array $pivot) => $pivot['quantity'], $deck->sideboardQuantities());
+}
+
 function deckQuantities(Deck $deck): array
 {
     return $deck->fresh()->cards->mapWithKeys(fn ($card) => [$card->id => (int) $card->pivot->quantity])->all();
@@ -80,7 +85,7 @@ test('duplicate rows of the same card add up', function () {
     expect(deckQuantities($result['deck']))->toEqual([$unit->id => 3]);
 });
 
-test('the sideboard of the official json is counted and not imported', function () {
+test('the sideboard of the official json is imported apart from the deck', function () {
     $unit = makeCard();
     $other = makeCard();
 
@@ -91,7 +96,7 @@ test('the sideboard of the official json is counted and not imported', function 
 
     $result = (new DeckImporter)->fromContent($json, User::factory()->create(), 'Prova', DeckFormat::Premier);
 
-    expect($result['sideboardIgnored'])->toBe(2)
+    expect(sideQuantities($result['deck']))->toEqual([$other->id => 2])
         ->and(deckQuantities($result['deck']))->toEqual([$unit->id => 1]);
 });
 
@@ -114,7 +119,7 @@ test('a Twin Suns file exported by swudb.com imports both leaders', function () 
     $result = (new DeckImporter)->fromContent($json, User::factory()->create(), 'Prova', DeckFormat::TwinSuns);
 
     expect($result['notFound'])->toBe([])
-        ->and($result['sideboardIgnored'])->toBe(0)
+        ->and(sideQuantities($result['deck']))->toBe([])
         ->and(deckQuantities($result['deck']))->toEqual([$first->id => 1, $second->id => 1, $base->id => 1, $unit->id => 1]);
 });
 
@@ -134,23 +139,23 @@ test('native swudb json is converted into deck and sideboard', function () {
     $result = (new DeckImporter)->fromContent($json, User::factory()->create(), 'Prova', DeckFormat::Premier);
 
     expect(deckQuantities($result['deck']))->toEqual([$leader->id => 1, $base->id => 1, $unit->id => 2])
-        ->and($result['sideboardIgnored'])->toBe(1);
+        ->and(sideQuantities($result['deck']))->toEqual([$unit->id => 1]);
 });
 
 // ---------------------------------------------------------------- TXT
 
-test('text import resolves cards by name and title and ignores the sideboard', function () {
+test('text import resolves cards by name and title and keeps the sideboard apart', function () {
     $leader = makeCard(['type' => 'Leader', 'name' => 'Luke Skywalker', 'title' => 'Jedi Knight']);
     $base = makeCard(['type' => 'Base', 'name' => 'Echo Base']);
     $unit = makeCard(['name' => 'Alpha']);
-    makeCard(['name' => 'Beta']);
+    $side = makeCard(['name' => 'Beta']);
 
     $text = "Leaders\n1 | Luke Skywalker | Jedi Knight\n\nBase\n1 | Echo Base\n\nDeck\n3 | Alpha\n\nSideboard\n2 | Beta\n";
 
     $result = (new DeckImporter)->fromContent($text, User::factory()->create(), 'Prova', DeckFormat::Premier);
 
     expect($result['notFound'])->toBe([])
-        ->and($result['sideboardIgnored'])->toBe(2)
+        ->and(sideQuantities($result['deck']))->toEqual([$side->id => 2])
         ->and(deckQuantities($result['deck']))->toEqual([$leader->id => 1, $base->id => 1, $unit->id => 3]);
 });
 
