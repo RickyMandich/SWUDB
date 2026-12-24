@@ -32,6 +32,15 @@ class CardThumbnails
         return asset('storage/'.(Storage::disk('public')->exists($thumb) ? $thumb : $original));
     }
 
+    /** La miniatura manca o l'originale è più recente */
+    public function isStale(string $original): bool
+    {
+        $disk = Storage::disk('public');
+        $thumb = self::path($original);
+
+        return ! $disk->exists($thumb) || $disk->lastModified($thumb) < $disk->lastModified($original);
+    }
+
     /**
      * Crea la miniatura se manca o se l'originale è più recente.
      *
@@ -42,7 +51,7 @@ class CardThumbnails
         $disk = Storage::disk('public');
         $thumb = self::path($original);
 
-        if (! $force && $disk->exists($thumb) && $disk->lastModified($thumb) >= $disk->lastModified($original)) {
+        if (! $force && ! $this->isStale($original)) {
             return false;
         }
 

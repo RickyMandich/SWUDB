@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\DeckFormat;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class Deck extends Model
@@ -17,12 +18,16 @@ class Deck extends Model
         'assembled',
         'version',
         'previous_version_id',
+        'source_url',
+        'source_deck_id',
+        'source_synced_at',
     ];
 
     protected $casts = [
         'format' => DeckFormat::class,
         'is_public' => 'boolean',
         'assembled' => 'boolean',
+        'source_synced_at' => 'datetime',
     ];
 
     /**
@@ -46,6 +51,32 @@ class Deck extends Model
     public function versionChain(): Builder
     {
         return static::query()->where('user_id', $this->user_id)->where('name', $this->name);
+    }
+
+    /**
+     * Creates the next version of this deck (same cards, tags and source link). "Assembled" and the author's loans
+     * move to it, because the physical deck is one only
+     * Crea la versione successiva del mazzo (stesse carte, tag e link di origine). "Assemblato" e i prestiti
+     * dell'autore passano a lei, perché il mazzo fisico è uno solo
+     */
+    public function createNextVersion(): self
+    {
+        return DB::transaction(function () {
+            $next = $this->replicate();
+            $next->version = $this->version + 1;
+            $next->previous_version_id = $this->id;
+            $next->save();
+            $next->tags()->sync($this->tags()->pluck('tags.id'));
+            $this->update(['assembled' => false]);
+
+            // Snapshot delle sole ~25-30 righe di deck_cards
+            $next->cards()->attach($this->cards()->get()
+                ->mapWithKeys(fn (Card $card) => [$card->id => ['quantity' => $card->pivot->quantity]])->all());
+
+            CardLoan::where('user_id', $this->user_id)->where('deck_id', $this->id)->update(['deck_id' => $next->id]);
+
+            return $next;
+        });
     }
 
     /**

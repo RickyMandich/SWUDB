@@ -58,14 +58,31 @@
                     @endif
                 @endcan
 
+                @can('update', $deck)
+                    @if ($isLatest && $deck->source_url)
+                        <form method="POST" action="{{ route('decks.refresh', [$deck->user->name, $deck->name]) }}">
+                            @csrf
+                            <x-secondary-button type="submit">Aggiorna dal link</x-secondary-button>
+                        </form>
+                    @endif
+                @endcan
+
                 @auth
-                    @unless ($isLatest && Auth::user()->can('update', $deck))
-                        <form method="POST"
+                    @php($canKeepSource = Auth::id() === $deck->user_id && $deck->source_url)
+                    @if ($canKeepSource || ! ($isLatest && Auth::user()->can('update', $deck)))
+                        <form class="flex flex-wrap items-center gap-2" method="POST"
                             action="{{ route('decks.copy', [$deck->user->name, $deck->name, $deck->version]) }}">
                             @csrf
                             <x-primary-button>Copia come nuovo mazzo</x-primary-button>
+                            @if ($canKeepSource)
+                                <label class="inline-flex items-center gap-1 text-sm text-gray-600 dark:text-gray-400">
+                                    <input type="checkbox" name="with_source" value="1"
+                                        class="rounded border-gray-300 text-indigo-600 dark:border-gray-700 dark:bg-gray-900">
+                                    Copia anche il collegamento
+                                </label>
+                            @endif
                         </form>
-                    @endunless
+                    @endif
                 @endauth
             </div>
         </div>

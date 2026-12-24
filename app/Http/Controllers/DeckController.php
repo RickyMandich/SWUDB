@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\CardSearch;
 use App\Services\CardThumbnails;
 use App\Services\DeckExporter;
+use App\Services\DeckImporter;
 use App\Services\DeckComparer;
 use App\Services\DeckGapCalculator;
 use App\Services\DrawProbability;
@@ -508,32 +509,42 @@ class DeckController extends Controller
         $deck = $this->resolveDeck($username, $deckname);
         Gate::authorize('update', $deck);
 
-        $newDeck = DB::transaction(function () use ($deck) {
-            // "assemblato" passa alla nuova versione: il mazzo fisico è uno solo
-            $newVersion = $deck->replicate();
-            $newVersion->version = $deck->version + 1;
-            $newVersion->previous_version_id = $deck->id;
-            $newVersion->save();
-            $newVersion->tags()->sync($deck->tags->pluck('id'));
-            $deck->update(['assembled' => false]);
-
-            // Snapshot delle sole ~25-30 righe di deck_cards
-            foreach ($deck->cards as $card) {
-                $newVersion->cards()->attach($card->id, [
-                    'quantity' => $card->pivot->quantity,
-                ]);
-            }
-
-            // I prestiti dell'autore passano alla nuova versione: le carte prese in prestito stanno fisicamente nel mazzo che si sta costruendo
-            CardLoan::where('user_id', $deck->user_id)->where('deck_id', $deck->id)->update(['deck_id' => $newVersion->id]);
-
-            return $newVersion;
-        });
+        $newDeck = $deck->createNextVersion();
 
         return redirect()->route('decks.edit', [
             'username' => $username,
             'deckname' => $newDeck->name,
         ])->with('status', "Nuova versione v{$newDeck->version} creata con successo.");
+    }
+
+    /**
+     * Rilegge la sorgente di un mazzo importato da link: se le carte sono cambiate crea una nuova versione
+     */
+    public function refresh(Request $request, DeckImporter $importer, string $username, string $deckname): RedirectResponse
+    {
+        $deck = $this->resolveDeck($username, $deckname);
+        Gate::authorize('update', $deck);
+        abort_if($deck->source_url === null, 404);
+
+        $result = $importer->refresh($deck, $request->user());
+        $back = redirect()->route('decks.edit', [$username, $deckname]);
+
+        if ($result['error'] !== null) {
+            return $back->with('refresh-error', $result['error'])->with('import-warnings', $result['notFound']);
+        }
+
+        $warnings = $result['notFound'];
+        if ($result['sideboardIgnored'] > 0) {
+            $warnings[] = "Sideboard non supportata: {$result['sideboardIgnored']} carte ignorate.";
+        }
+
+        if (! $result['changed']) {
+            return $back->with('status', 'Il mazzo è già allineato alla sorgente.')->with('import-warnings', $warnings);
+        }
+
+        return $back->with('status', "Mazzo aggiornato: creata la versione v{$result['deck']->version}.")
+            ->with('deck-errors', DeckFormatValidatorFactory::make($result['deck']->format)->validate($result['deck']->fresh()))
+            ->with('import-warnings', $warnings);
     }
 
     /**
@@ -636,14 +647,17 @@ class DeckController extends Controller
             $name = "{$base} ({$n})";
         }
 
-        $copy = DB::transaction(function () use ($source, $user, $name) {
+        // il collegamento alla sorgente si porta dietro solo se richiesto, e solo da un mazzo proprio
+        $withSource = $request->boolean('with_source') && $source->user_id === $user->id && $source->source_url !== null;
+
+        $copy = DB::transaction(function () use ($source, $user, $name, $withSource) {
             $copy = Deck::create([
                 'user_id' => $user->id,
                 'name' => $name,
                 'format' => $source->format,
                 'is_public' => false,
                 'version' => 1,
-            ]);
+            ] + ($withSource ? $source->only(['source_url', 'source_deck_id', 'source_synced_at']) : []));
 
             $copy->tags()->sync($source->tags->pluck('id'));
             $copy->cards()->attach(

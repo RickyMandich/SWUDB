@@ -8,6 +8,7 @@ use App\Models\Deck;
 use App\Models\User;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
 
 class DeckImporter
@@ -24,28 +25,176 @@ class DeckImporter
      */
     public function fromContent(string $content, User $owner, string $name, DeckFormat $format, bool $isPublic = false): array
     {
-        $data = json_decode($content, true);
+        $source = $this->readContent($content);
 
-        [$rows, $sideboard] = is_array($data) ? $this->parseJson($data) : $this->parseText($content);
+        if ($source['error'] !== null) {
+            return $this->failure($source['error'], $source['notFound'], $source['sideboard']);
+        }
 
-        return $this->persist($rows, $sideboard, $owner, $name, $format, $isPublic);
+        return $this->persist($source['quantities'], $source['notFound'], $source['sideboard'], $owner, $name, $format, $isPublic);
     }
 
     /**
-     * Downloads a deck from an https URL (swudb.com deck links are rewritten to their API) and imports it
-     * Scarica un mazzo da un URL https (i link swudb.com si riscrivono verso la loro API) e lo importa
+     * Imports a deck from a link and remembers it, so that it can be refreshed. A link to a deck of this site
+     * is read from the database (copy of that deck); anything else is downloaded
+     * Importa un mazzo da un link e se lo ricorda, così si può aggiornare. Il link di un mazzo di questo sito
+     * si legge dal database (copia di quel mazzo); tutto il resto si scarica
      *
      * @return array{deck: ?Deck, notFound: array<int, string>, sideboardIgnored: int, error: ?string}
      */
     public function fromUrl(string $url, User $owner, string $name, DeckFormat $format, bool $isPublic = false): array
     {
-        [$body, $error] = $this->download($url);
+        $origin = null;
 
-        if ($body === null) {
-            return $this->failure($error);
+        if ($this->isOwnUrl($url)) {
+            $origin = $this->findOwnDeck($url);
+            $source = $this->readDeck($origin, $owner);
+        } else {
+            $source = $this->readUrl($url);
         }
 
-        return $this->fromContent($body, $owner, $name, $format, $isPublic);
+        if ($source['error'] !== null) {
+            return $this->failure($source['error'], $source['notFound'], $source['sideboard']);
+        }
+
+        return $this->persist($source['quantities'], $source['notFound'], $source['sideboard'], $owner, $name, $format, $isPublic, [
+            'source_url' => $url,
+            'source_deck_id' => $origin?->id,
+            'source_synced_at' => now(),
+        ], $origin);
+    }
+
+    /**
+     * Reads the source of a deck again: if the cards differ, a new version of the deck gets the source's list
+     * Rilegge la sorgente di un mazzo: se le carte sono diverse, una nuova versione prende la lista della sorgente
+     *
+     * @param  Deck  $deck  ultima versione di un mazzo con `source_url`
+     * @param  User  $user  chi chiede l'aggiornamento (deve poter vedere la sorgente)
+     * @return array{deck: ?Deck, changed: bool, notFound: array<int, string>, sideboardIgnored: int, error: ?string}
+     */
+    public function refresh(Deck $deck, User $user): array
+    {
+        if ($deck->source_deck_id !== null) {
+            $origin = Deck::find($deck->source_deck_id)?->versionChain()->latest('version')->first();
+            $source = $this->readDeck($origin, $user);
+        } elseif ($this->isOwnUrl($deck->source_url)) {
+            $source = $this->readDeck(null, $user);
+        } else {
+            $source = $this->readUrl($deck->source_url);
+        }
+
+        $result = ['deck' => null, 'changed' => false, 'notFound' => $source['notFound'], 'sideboardIgnored' => $source['sideboard'], 'error' => $source['error']];
+
+        if ($source['error'] !== null) {
+            return $result;
+        }
+
+        $current = $deck->cards()->get()->mapWithKeys(fn (Card $card) => [$card->id => (int) $card->pivot->quantity])->all();
+        $wanted = $source['quantities'];
+        ksort($current);
+        ksort($wanted);
+
+        if ($current === $wanted) {
+            $deck->update(['source_synced_at' => now()]);
+
+            return ['deck' => $deck] + $result;
+        }
+
+        $next = DB::transaction(function () use ($deck, $wanted) {
+            $next = $deck->createNextVersion();
+            $next->cards()->sync(collect($wanted)->map(fn (int $quantity) => ['quantity' => $quantity])->all());
+            $next->update(['source_synced_at' => now()]);
+
+            return $next;
+        });
+
+        return ['deck' => $next, 'changed' => true] + $result;
+    }
+
+    /** Whether the link points to this site / Se il link punta a questo sito */
+    private function isOwnUrl(string $url): bool
+    {
+        $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+
+        return $host !== '' && $host === strtolower((string) parse_url(config('app.url'), PHP_URL_HOST));
+    }
+
+    /** Deck of this site from its page, edit or API address / Mazzo di questo sito dall'indirizzo della pagina, dell'editor o dell'API */
+    private function findOwnDeck(string $url): ?Deck
+    {
+        $path = (string) parse_url($url, PHP_URL_PATH);
+
+        if (! preg_match('~^/(?:mazzo(?:/modifica(?=/[^/]+/[^/]+/?$))?|api/decks)/([^/]+)/([^/]+)(?:/(\d+))?/?$~', $path, $m)) {
+            return null;
+        }
+
+        $user = User::where('name', rawurldecode($m[1]))->first();
+
+        return $user === null ? null : Deck::where('user_id', $user->id)
+            ->where('name', rawurldecode($m[2]))
+            ->when(isset($m[3]), fn ($q) => $q->where('version', (int) $m[3]))
+            ->latest('version')
+            ->first();
+    }
+
+    /**
+     * @return array{quantities: array<string, int>, notFound: array<int, string>, sideboard: int, error: ?string}
+     */
+    private function readDeck(?Deck $deck, User $viewer): array
+    {
+        // stesso messaggio per "non esiste" e "privato": non si rivela l'esistenza dei mazzi altrui
+        if ($deck === null || ! Gate::forUser($viewer)->allows('view', $deck)) {
+            return $this->source([], error: 'Mazzo di origine non trovato o non visibile.');
+        }
+
+        $quantities = $deck->cards()->get()->mapWithKeys(fn (Card $card) => [$card->id => (int) $card->pivot->quantity])->all();
+
+        return $this->source($quantities, error: $quantities === [] ? 'Il mazzo di origine è vuoto.' : null);
+    }
+
+    /**
+     * @return array{quantities: array<string, int>, notFound: array<int, string>, sideboard: int, error: ?string}
+     */
+    private function readUrl(string $url): array
+    {
+        [$body, $error] = $this->download($url);
+
+        return $body === null ? $this->source([], error: $error) : $this->readContent($body);
+    }
+
+    /**
+     * @return array{quantities: array<string, int>, notFound: array<int, string>, sideboard: int, error: ?string}
+     */
+    private function readContent(string $content): array
+    {
+        $data = json_decode($content, true);
+
+        [$rows, $sideboard] = is_array($data) ? $this->parseJson($data) : $this->parseText($content);
+
+        $quantities = [];
+        $notFound = [];
+
+        foreach ($rows as $row) {
+            if ($row['card'] === null) {
+                $notFound[] = $row['label'];
+            } elseif ($row['count'] > 0) {
+                // Se il file conteneva l'id di una variante/promo, si riconduce sempre all'originale
+                $cardId = $row['card']->original_card_id ?? $row['card']->id;
+                $quantities[$cardId] = ($quantities[$cardId] ?? 0) + $row['count'];
+            }
+        }
+
+        return $this->source($quantities, $notFound, $sideboard, $quantities === [] ? 'Nessuna carta riconosciuta nel file.' : null);
+    }
+
+    /**
+     * @param  array<string, int>  $quantities
+     * @param  array<int, string>  $notFound
+     * @return array{quantities: array<string, int>, notFound: array<int, string>, sideboard: int, error: ?string}
+     */
+    private function source(array $quantities, array $notFound = [], int $sideboard = 0, ?string $error = null): array
+    {
+        return compact('quantities', 'notFound', 'sideboard', 'error');
     }
 
     /**
@@ -253,30 +402,15 @@ class DeckImporter
     }
 
     /**
-     * @param  list<array{label: string, card: ?Card, count: int}>  $rows
+     * @param  array<string, int>  $quantities
+     * @param  array<int, string>  $notFound
+     * @param  array<string, mixed>  $link  colonne `source_*` (vuoto per l'import da file)
      * @return array{deck: ?Deck, notFound: array<int, string>, sideboardIgnored: int, error: ?string}
      */
-    private function persist(array $rows, int $sideboard, User $owner, string $name, DeckFormat $format, bool $isPublic): array
+    private function persist(array $quantities, array $notFound, int $sideboard, User $owner, string $name, DeckFormat $format, bool $isPublic, array $link = [], ?Deck $origin = null): array
     {
-        $quantities = [];
-        $notFound = [];
-
-        foreach ($rows as $row) {
-            if ($row['card'] === null) {
-                $notFound[] = $row['label'];
-            } elseif ($row['count'] > 0) {
-                // Se il file conteneva l'id di una variante/promo, si riconduce sempre all'originale
-                $cardId = $row['card']->original_card_id ?? $row['card']->id;
-                $quantities[$cardId] = ($quantities[$cardId] ?? 0) + $row['count'];
-            }
-        }
-
-        if ($quantities === []) {
-            return $this->failure('Nessuna carta riconosciuta nel file.', $notFound, $sideboard);
-        }
-
-        $deck = DB::transaction(function () use ($quantities, $owner, $name, $format, $isPublic) {
-            $deck = Deck::create([
+        $deck = DB::transaction(function () use ($quantities, $owner, $name, $format, $isPublic, $link, $origin) {
+            $deck = Deck::create($link + [
                 'user_id' => $owner->id,
                 'name' => $name,
                 'format' => $format,
@@ -284,6 +418,10 @@ class DeckImporter
                 'version' => 1,
             ]);
             $deck->cards()->attach(collect($quantities)->map(fn (int $quantity) => ['quantity' => $quantity])->all());
+
+            if ($origin !== null) {
+                $deck->tags()->sync($origin->tags()->pluck('tags.id'));
+            }
 
             return $deck;
         });
