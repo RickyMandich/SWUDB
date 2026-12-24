@@ -78,7 +78,7 @@
                         italiano:
                         i file esportati da questo sito si reimportano senza perdite, quelli con i nomi inglesi vanno
                         importati dal JSON.
-                        La sideboard viene ignorata.
+                        La sideboard viene importata.
                     </p>
 
                     <div class="flex justify-end"><x-primary-button>Importa</x-primary-button></div>

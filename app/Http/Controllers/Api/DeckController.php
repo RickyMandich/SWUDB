@@ -10,7 +10,7 @@ class DeckController extends Controller
 {
     public function show(string $userName, string $deckName): DeckResource
     {
-        $deck = Deck::with('cards.aspects', 'cards.traits')
+        $deck = Deck::with('cards.aspects', 'cards.traits', 'sideboard.aspects', 'sideboard.traits')
             ->whereHas('user', fn ($q) => $q->where('name', $userName))
             ->whereDoesntHave('nextVersion')
             ->where('name', $deckName)

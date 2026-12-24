@@ -6,6 +6,8 @@ use App\Models\Deck;
 
 class EternalFormatValidator implements DeckFormatValidator
 {
+    use ValidatesSideboard;
+
     public function validate(Deck $deck): array
     {
         $errors = [];
@@ -30,6 +32,6 @@ class EternalFormatValidator implements DeckFormatValidator
             }
         }
 
-        return $errors;
+        return array_merge($errors, $this->sideboardErrors($deck));
     }
 }

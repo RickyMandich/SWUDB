@@ -9,8 +9,8 @@ use Illuminate\Support\Collection;
 class DeckExporter
 {
     /**
-     * Plain-text export: sections Leaders / Base / Deck, one "{copies} | {name}[ | {title}]" line per card
-     * Export in testo: sezioni Leaders / Base / Deck, una riga "{copie} | {nome}[ | {titolo}]" per carta
+     * Plain-text export: sections Leaders / Base / Deck / Sideboard, one "{copies} | {name}[ | {title}]" line per card
+     * Export in testo: sezioni Leaders / Base / Deck / Sideboard, una riga "{copie} | {nome}[ | {titolo}]" per carta
      */
     public function toText(Deck $deck): string
     {
@@ -23,6 +23,11 @@ class DeckExporter
             if ($cards->isNotEmpty()) {
                 $sections[] = $title."\n".$cards->map($line)->implode("\n");
             }
+        }
+
+        $sideboard = $this->sideboardCards($deck);
+        if ($sideboard->isNotEmpty()) {
+            $sections[] = "Sideboard\n".$sideboard->map($line)->implode("\n");
         }
 
         return implode("\n\n", $sections)."\n";
@@ -54,7 +59,20 @@ class DeckExporter
         }
         $data['deck'] = $main->map($entry)->all();
 
+        $sideboard = $this->sideboardCards($deck);
+        if ($sideboard->isNotEmpty()) {
+            $data['sideboard'] = $sideboard->map($entry)->all();
+        }
+
         return json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+    }
+
+    /** Sideboard sorted like the deck / Sideboard ordinata come il mazzo */
+    private function sideboardCards(Deck $deck): Collection
+    {
+        $deck->loadMissing('sideboard');
+
+        return $deck->sideboard->sortBy([['cost', 'asc'], ['name', 'asc']])->values();
     }
 
     /**

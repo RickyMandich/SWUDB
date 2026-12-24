@@ -17,6 +17,7 @@ class DeckComparer
 {
     /**
      * @return array{
+     *     sideboard: list<array{card: Card, a: int, b: int}>,
      *     common: list<array{card: Card, a: int, b: int}>,
      *     onlyA: list<array{card: Card, quantity: int}>,
      *     onlyB: list<array{card: Card, quantity: int}>,
@@ -64,7 +65,19 @@ class DeckComparer
 
         $maxCost = (int) $cards->max(fn (Card $card) => (int) $card->cost);
 
+        // sideboard a parte: non entra in somiglianza, dimensioni e curve
+        $a->loadMissing('sideboard');
+        $b->loadMissing('sideboard');
+        $sideA = $a->sideboard->keyBy('id');
+        $sideB = $b->sideboard->keyBy('id');
+        $sideboard = $sideA->union($sideB)->map(fn (Card $card) => [
+            'card' => $card,
+            'a' => (int) ($sideA->get($card->id)?->pivot->quantity ?? 0),
+            'b' => (int) ($sideB->get($card->id)?->pivot->quantity ?? 0),
+        ])->sortBy([['card.cost', 'asc'], ['card.name', 'asc']])->values()->all();
+
         return [
+            'sideboard' => $sideboard,
             'common' => $common,
             'onlyA' => $onlyA,
             'onlyB' => $onlyB,

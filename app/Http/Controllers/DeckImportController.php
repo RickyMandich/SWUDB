@@ -47,10 +47,6 @@ class DeckImportController extends Controller
         }
 
         $warnings = $result['notFound'];
-        if ($result['sideboardIgnored'] > 0) {
-            $warnings[] = "Sideboard non supportata: {$result['sideboardIgnored']} carte ignorate.";
-        }
-
         // Informativa, come dopo ogni salvataggio: mostra subito cosa manca per essere legale nel formato scelto
         $errors = DeckFormatValidatorFactory::make($format)->validate($result['deck']->fresh());
 
