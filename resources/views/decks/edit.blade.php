@@ -33,6 +33,25 @@
             @if (session('status'))
                 <x-bladewind.alert type="success">{{ session('status') }}</x-bladewind.alert>
             @endif
+            @if (session('refresh-error'))
+                <x-bladewind.alert type="error">{{ session('refresh-error') }}</x-bladewind.alert>
+            @endif
+            @if ($deck->source_url)
+                <x-bladewind.card class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
+                    <form method="POST" action="{{ route('decks.refresh', [$deck->user->name, $deck->name]) }}"
+                        class="flex flex-wrap items-center justify-between gap-3">
+                        @csrf
+                        <p class="min-w-0 break-all text-sm text-gray-600 dark:text-gray-400">
+                            Importato da <a class="underline" href="{{ $deck->source_url }}" rel="noopener noreferrer"
+                                target="_blank">{{ $deck->source_url }}</a>
+                            @if ($deck->source_synced_at)
+                                · ultimo aggiornamento {{ $deck->source_synced_at->format('d/m/Y') }}
+                            @endif
+                        </p>
+                        <x-secondary-button type="submit">Aggiorna dal link</x-secondary-button>
+                    </form>
+                </x-bladewind.card>
+            @endif
             @if (!empty(session('deck-errors')))
                 <x-bladewind.alert type="warning">
                     <ul class="list-disc space-y-1 pl-5">

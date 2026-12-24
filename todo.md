@@ -54,12 +54,17 @@
 | 44 | [Footer legale e font in locale](todo/44-footerLegale.md) | 🔧 in corso |
 | 45 | [Ristampe e footer in fondo](todo/45-ristampe.md) | 🔧 in corso |
 | 46 | [Miniature delle immagini](todo/46-miniatureImmagini.md) | codice fatto, da verificare dopo il deploy |
+| 47 | [Layout nelle pagine di errore](todo/47-pagineErroreLayout.md) | codice fatto, da verificare dopo il deploy |
+| 48 | [Avanzamento delle miniature](todo/48-avanzamentoMiniature.md) | codice fatto, da verificare dopo il deploy |
+| 49 | [Mazzi aggiornabili da link](todo/49-mazziAggiornabili.md) | codice fatto, da verificare dopo il deploy |
 | — | [Dark mode UI](todo/darkModeUi.md) | ✅ chiuso |
 
 ## Modifiche piccole (senza piano)
 - [ ] Da decidere: nelle ristampe il riconoscimento è per nome e statistiche; se sbaglia qualcosa, salvare in import il legame tra le stampe della stessa carta
 - [x] Filtro per espansione (2026-12-22): filtrando per un set di sole promo non si hanno più 0 risultati; test in `tests/Feature/Cards/ExpansionFilterTest.php`, README aggiornato
 - [ ] Da provare a mano dopo il deploy: un set di sole promo in `/carte`, in `/collezione` e nell'editor mazzi
+
+- [ ] Collegamento degli account per rimandare le modifiche al mazzo originale: possibile solo se un sito importabile offre API di modifica (nessuno al 2026-12-23)
 
 ## Documentazione e infrastruttura trasversale
 - [x] GitHub Action `.github/workflows/test.yml` (2026-12-15): esegue solo la suite Pest a ogni push sui branch `new-*` (convenzione del progetto; `spring`, `laravel` e `php` sono altri progetti; `new` ha già il job `test` nel workflow di deploy); `concurrency` per branch con annullamento del giro precedente; README (sezione "Test") aggiornato. Da verificare: il primo push su `new-sviluppo` fa partire il workflow

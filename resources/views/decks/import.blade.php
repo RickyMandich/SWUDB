@@ -61,6 +61,9 @@
                         <x-text-input id="url" name="url" type="url" class="mt-1 block w-full"
                             :value="old('url')" placeholder="https://swudb.com/deck/..." />
                         <x-input-error :messages="$errors->get('url')" class="mt-2" />
+                        <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                            Vale anche il link di un mazzo di questo sito. Il mazzo ricorda il link e potrai aggiornarlo.
+                        </p>
                     </div>
 
                     <label class="inline-flex items-center gap-2 text-sm text-gray-800 dark:text-gray-200">

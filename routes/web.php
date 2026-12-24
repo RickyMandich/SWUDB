@@ -119,6 +119,7 @@ Route::middleware(['auth', 'verified'])->prefix('mazzo/modifica/{username}/{deck
     Route::delete('/carte/{card}', [DeckController::class, 'removeCard'])->name('decks.remove-card'); // Singola rimozione (fallback)
     Route::patch('/assembla', [DeckController::class, 'toggleAssembled'])->name('decks.toggle-assembled');
     Route::post('/versione', [DeckController::class, 'createVersion'])->name('decks.create-version');
+    Route::post('/aggiorna', [DeckController::class, 'refresh'])->middleware('throttle:10,1')->name('decks.refresh'); // mazzi importati da link
     Route::get('/cerca-carte', [DeckController::class, 'searchCards'])->middleware('throttle:60,1')->name('decks.search-cards');
 });
 
@@ -149,3 +150,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
 });
 
 Route::post('/telegram/webhook', [TelegramController::class, 'handle'])->name('telegram.webhook');
+
+// Indirizzo inesistente: passa comunque dal gruppo web, così la pagina 404 sa chi è collegato (piano 47). Deve restare in fondo.
+Route::fallback(fn () => abort(404));
