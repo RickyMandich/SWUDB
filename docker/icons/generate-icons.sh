@@ -1,7 +1,7 @@
 #!/bin/sh
 # Genera tutte le varianti dell'icona del sito. Eseguito nello stage `icon-builder`
 # del Dockerfile: la sorgente è il logo composto (cornice + public/icon-mine.svg);
-# le favicon piccole usano il solo simbolo, perché nella cornice non si leggerebbe.
+# anche le favicon usano il logo composto.
 #
 # Uso:  generate-icons.sh <svg-sorgente> <cartella-destinazione> [svg-favicon]
 #       (svg-favicon: sorgente per 16/32/48 px; default: la sorgente principale)

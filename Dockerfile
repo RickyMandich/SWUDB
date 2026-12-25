@@ -59,7 +59,7 @@ RUN sed -i 's/\r$//' /usr/local/bin/generate-icons.sh /usr/local/bin/compose-log
         echo "ATTENZIONE: cornice non disponibile, uso la copia di riserva" >&2; \
         python3 /usr/local/bin/compose-logo.py main-logo-fallback.svg icon-mine.svg logo.svg; \
     fi \
-    && sh /usr/local/bin/generate-icons.sh logo.svg /out/icons icon-mine.svg \
+    && sh /usr/local/bin/generate-icons.sh logo.svg /out/icons \
     && cp logo.svg /out/icons/logo.svg
 
 # --- Stage 5: immagine finale PHP-FPM ---

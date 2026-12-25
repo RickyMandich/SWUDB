@@ -192,3 +192,4 @@
 - [x] Icone e `logo.svg` composti dal `Dockerfile` (cornice da mandich.dev, copia di riserva)
 - [x] Usare `logo.svg` in `application-logo.blade.php`
 - [ ] Verificare la build dell'immagine
+- [x] Icona della scheda con il logo completo (cornice Hexmire + simbolo)
