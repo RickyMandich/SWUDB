@@ -187,3 +187,8 @@
 ## Lazy loading immagini 2026-12-23
 
 - [x] `loading="lazy"` sulle immagini che ne erano prive: dettaglio mazzo (leader e base), dettaglio carta (fronte e retro), anteprima carta nelle pagine mazzo
+
+## Piano 51: logo Hexmire ([implementationPlan-51-logoHexmire.md](implementationPlan-51-logoHexmire.md))
+- [x] Icone e `logo.svg` composti dal `Dockerfile` (cornice da mandich.dev, copia di riserva)
+- [ ] Usare `logo.svg` in `application-logo.blade.php`
+- [ ] Verificare la build dell'immagine

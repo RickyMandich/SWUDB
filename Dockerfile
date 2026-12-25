@@ -35,19 +35,32 @@ FROM composer-deps AS composer-builder
 COPY . .
 RUN composer dump-autoload --optimize --no-dev
 
-# --- Stage 4: icone del sito (favicon, apple-touch, manifest) ---
-# Genera tutte le varianti a partire da public/icon-mine.svg (script in
-# docker/icons/generate-icons.sh). Copia solo SVG e script, quindi lo stage
-# viene ricostruito (cache invalidata) solo quando uno dei due cambia.
+# --- Stage 4: logo e icone del sito (favicon, apple-touch, manifest) ---
+# Il logo è la cornice personale (scaricata da LOGO_URL) con dentro il simbolo
+# del sito, public/icon-mine.svg. Se il download fallisce o la risposta non è
+# una cornice valida si usa la copia di riserva docker/icons/main-logo.svg.
+# LOGO_CACHEBUST: cambiando il valore si forza un nuovo download anche con la
+# cache dei layer attiva (la pipeline passa l'id dell'esecuzione).
 FROM debian:bookworm-slim AS icon-builder
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends librsvg2-bin imagemagick \
+    && apt-get install -y --no-install-recommends librsvg2-bin imagemagick python3 curl ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /work
-COPY docker/icons/generate-icons.sh /usr/local/bin/generate-icons.sh
+COPY docker/icons/generate-icons.sh docker/icons/compose-logo.py /usr/local/bin/
+COPY docker/icons/main-logo.svg /work/main-logo-fallback.svg
 COPY public/icon-mine.svg /work/icon-mine.svg
-RUN sed -i 's/\r$//' /usr/local/bin/generate-icons.sh \
-    && sh /usr/local/bin/generate-icons.sh /work/icon-mine.svg /out/icons
+ARG LOGO_URL=https://mandich.dev/main-logo.svg
+ARG LOGO_CACHEBUST=0
+RUN sed -i 's/\r$//' /usr/local/bin/generate-icons.sh /usr/local/bin/compose-logo.py \
+    && if curl -fsSL --max-time 20 "$LOGO_URL" -o frame.svg \
+          && python3 /usr/local/bin/compose-logo.py frame.svg icon-mine.svg logo.svg; then \
+        echo "Cornice scaricata da $LOGO_URL"; \
+    else \
+        echo "ATTENZIONE: cornice non disponibile, uso la copia di riserva" >&2; \
+        python3 /usr/local/bin/compose-logo.py main-logo-fallback.svg icon-mine.svg logo.svg; \
+    fi \
+    && sh /usr/local/bin/generate-icons.sh logo.svg /out/icons icon-mine.svg \
+    && cp logo.svg /out/icons/logo.svg
 
 # --- Stage 5: immagine finale PHP-FPM ---
 FROM php:8.2-fpm-alpine
