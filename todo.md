@@ -193,3 +193,4 @@
 - [x] Usare `logo.svg` in `application-logo.blade.php`
 - [ ] Verificare la build dell'immagine
 - [x] Icona della scheda con il logo completo (cornice Hexmire + simbolo)
+- [x] Versione negli indirizzi di logo e icone, per non restare in cache
