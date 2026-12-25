@@ -177,7 +177,7 @@ Il logo è la cornice personale **Hexmire**, pubblicata su `https://mandich.dev/
 3. genera le icone con `docker/icons/generate-icons.sh` in `public/build/icons/`: `logo.svg` (logo composto), `apple-touch-icon.png` (180px, sfondo scuro), `android-chrome-192x192.png`, `android-chrome-512x512.png`, `site.webmanifest`; le favicon piccole (`favicon-16x16.png`, `favicon-32x32.png`, `favicon.ico`) usano il solo simbolo per restare riconoscibili.
 
 Viaggiano insieme agli asset Vite (stesso meccanismo di `/opt/build-assets`): dopo aver modificato il simbolo o la cornice basta ricostruire l'immagine (`docker compose -f docker-compose.dev.yml up -d --build`; in locale aggiungere `--build-arg LOGO_CACHEBUST=$(date +%s)` a `docker compose build` per riscaricare solo la cornice). I build arg `LOGO_URL` e `LOGO_CACHEBUST` permettono di cambiare indirizzo e forzare il download.
-I `<link>` stanno in `resources/views/layouts/favicons.blade.php`; nginx serve `/favicon.ico` da `build/icons`. Il logo dentro le pagine usa ancora il solo simbolo finché non è applicato `implementationPlan-51-logoHexmire.md`.
+I `<link>` stanno in `resources/views/layouts/favicons.blade.php`; nginx serve `/favicon.ico` da `build/icons`. Anche il logo dentro le pagine (`<x-application-logo>`: barra in alto e login) è `build/icons/logo.svg`, quindi in locale serve la build Docker.
 
 ### Primo utente admin
 Per promuovere un utente registrato al ruolo `admin`:

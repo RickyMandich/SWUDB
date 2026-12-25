@@ -1,1 +1,1 @@
-<img src="{{ asset('icon-mine.svg') }}" {{ $attributes }} alt="Application Logo">
+<img src="{{ asset('build/icons/logo.svg') }}" {{ $attributes }} alt="Application Logo">
