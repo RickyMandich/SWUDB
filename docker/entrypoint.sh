@@ -9,6 +9,12 @@ if [ -d /opt/build-assets ]; then
     cp -a /opt/build-assets/. /var/www/html/public/build/
 fi
 
-chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
+# Niente "chown -R" su tutto storage: storage/app contiene migliaia di immagini e riassegnarle a ogni
+# avvio costa disco e CPU. Le scrive www-data, quindi basta che le cartelle siano sue.
+chown -R www-data:www-data \
+    /var/www/html/storage/framework \
+    /var/www/html/storage/logs \
+    /var/www/html/bootstrap/cache
+find /var/www/html/storage/app -type d -exec chown www-data:www-data {} +
 
 exec "$@"

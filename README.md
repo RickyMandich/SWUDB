@@ -167,6 +167,8 @@ Gli asset Vite sono compilati nello stage `node-builder` del `Dockerfile` e l'`e
 `public/build` a ogni avvio del container `app`: basta `up -d --build` per averli aggiornati.
 In alternativa, fuori da Docker: `npm install && npm run dev`.
 
+All'avvio l'entrypoint riassegna a `www-data` `storage/framework`, `storage/logs`, `bootstrap/cache` e le sole cartelle di `storage/app`, non i file (le immagini delle carte sono molte). Un file copiato lì a mano come `root` va sistemato con `chown`.
+
 **Tailwind CSS 4**: non esiste più `tailwind.config.js`, la configurazione sta in `resources/css/app.css` (`@import 'tailwindcss'`, `@plugin`, `@theme`, `@source`) e il plugin PostCSS in `postcss.config.js`. Tailwind individua da solo i file da scansionare partendo dalla radice del progetto (ignorando `.gitignore` e `node_modules`) più i path dichiarati con `@source`. Nello stage `node-builder` del `Dockerfile` ci sono solo `resources/` e `public/`, quindi i path `@source` che puntano altrove vanno resi disponibili lì: oggi le viste di paginazione di Laravel (`vendor/laravel/framework/src/Illuminate/Pagination/resources/views`) sono copiate dallo stage `composer-deps`. Se aggiungi un `@source` su un'altra cartella (es. `app/`), aggiungi anche la relativa `COPY` nello stage `node-builder`. `public/build` è in `.dockerignore` perché Tailwind scansionerebbe i vecchi build e ne manterrebbe le classi.
 
 ### Logo e icone del sito

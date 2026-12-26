@@ -194,3 +194,5 @@
 - [ ] Verificare la build dell'immagine
 - [x] Icona della scheda con il logo completo (cornice Hexmire + simbolo)
 - [x] Versione negli indirizzi di logo e icone, per non restare in cache
+
+- [x] Avvio del container più leggero: niente `chown -R` sulle immagini in `storage/app` (`docker/entrypoint.sh`)
