@@ -201,3 +201,4 @@
 - [x] Test prima della build e notifiche Telegram di test e build
 - [ ] Aggiungere i secret `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID` e aggiornare `deploy-image.sh` sul server
 - [x] `bash/all.sh` segue il workflow dopo il push e ne mostra i log (`bash/watch-run.sh`)
+- [x] Modifiche a soli script, workflow o versione: test senza deploy (`.github/needs-deploy.sh`)
