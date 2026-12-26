@@ -196,3 +196,7 @@
 - [x] Versione negli indirizzi di logo e icone, per non restare in cache
 
 - [x] Avvio del container più leggero: niente `chown -R` sulle immagini in `storage/app` (`docker/entrypoint.sh`)
+
+## Test e notifiche
+- [x] Test prima della build e notifiche Telegram di test e build
+- [ ] Aggiungere i secret `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID` e aggiornare `deploy-image.sh` sul server
