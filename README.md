@@ -167,6 +167,8 @@ Gli asset Vite sono compilati nello stage `node-builder` del `Dockerfile` e l'`e
 `public/build` a ogni avvio del container `app`: basta `up -d --build` per averli aggiornati.
 In alternativa, fuori da Docker: `npm install && npm run dev`.
 
+All'avvio l'entrypoint riassegna a `www-data` `storage/framework`, `storage/logs`, `bootstrap/cache` e le sole cartelle di `storage/app`, non i file (le immagini delle carte sono molte). Un file copiato lì a mano come `root` va sistemato con `chown`.
+
 **Tailwind CSS 4**: non esiste più `tailwind.config.js`, la configurazione sta in `resources/css/app.css` (`@import 'tailwindcss'`, `@plugin`, `@theme`, `@source`) e il plugin PostCSS in `postcss.config.js`. Tailwind individua da solo i file da scansionare partendo dalla radice del progetto (ignorando `.gitignore` e `node_modules`) più i path dichiarati con `@source`. Nello stage `node-builder` del `Dockerfile` ci sono solo `resources/` e `public/`, quindi i path `@source` che puntano altrove vanno resi disponibili lì: oggi le viste di paginazione di Laravel (`vendor/laravel/framework/src/Illuminate/Pagination/resources/views`) sono copiate dallo stage `composer-deps`. Se aggiungi un `@source` su un'altra cartella (es. `app/`), aggiungi anche la relativa `COPY` nello stage `node-builder`. `public/build` è in `.dockerignore` perché Tailwind scansionerebbe i vecchi build e ne manterrebbe le classi.
 
 ### Logo e icone del sito
@@ -447,3 +449,9 @@ La versione sta in `.env-overrides` (`APP_VERSION_PRIMARY/SECONDARY/TERTIARY`). 
 - Avanzamento (piano 48): se c'è almeno una miniatura da fare, il comando scrive una riga di log per immagine (`Miniatura 12/340 (3%): cards/...`) e manda alla chat admin di Telegram un messaggio, modificato al massimo ogni 10 secondi (percentuale totale, espansione in corso), sostituito alla fine dal riepilogo. Le miniature create durante lo scan non hanno messaggi propri.
 - Serve GD con supporto WebP (nel `Dockerfile`).
 - nginx dà a `/storage/` una scadenza di 30 giorni: un'immagine sostituita con lo stesso nome può restare vecchia nel browser per quel periodo.
+
+## Test, build e notifiche
+
+- Il workflow di deploy esegue in ordine `test` (`composer test` su PHP 8.2), `build` e `deploy`: se un passo fallisce i successivi non partono.
+- `test` e `build` mandano su Telegram inizio, successo ed errore con `.github/notify.sh`. Servono i secret della repo `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID` (senza, i messaggi vengono saltati).
+- Le notifiche del deploy (inizio, riuscito, fallito con vecchia versione online, sito down) le manda `~/scripts/deploy-image.sh` sul server, che legge `~/scripts/telegram.env`.
