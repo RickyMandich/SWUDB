@@ -117,7 +117,8 @@ class Deck extends Model
         return $this->belongsToMany(Card::class, 'deck_cards', 'deck_id', 'card_id')
             ->using(DeckCard::class)
             ->withPivot('quantity')
-            ->withTimestamps();
+            ->withTimestamps()
+            ->withDefaultOrder();
     }
 
     /**
@@ -128,7 +129,8 @@ class Deck extends Model
     {
         return $this->belongsToMany(Card::class, 'deck_sideboard_cards', 'deck_id', 'card_id')
             ->withPivot('quantity')
-            ->withTimestamps();
+            ->withTimestamps()
+            ->withDefaultOrder();
     }
 
     /**
@@ -152,7 +154,8 @@ class Deck extends Model
         return $this->belongsToMany(Card::class, 'deck_cards', 'deck_id', 'card_id')
             ->using(DeckCard::class)
             ->withPivot('quantity')
-            ->where('cards.type', 'Leader');
+            ->where('cards.type', 'Leader')
+            ->withDefaultOrder();
     }
 
     /**
@@ -164,7 +167,8 @@ class Deck extends Model
         return $this->belongsToMany(Card::class, 'deck_cards', 'deck_id', 'card_id')
             ->using(DeckCard::class)
             ->withPivot('quantity')
-            ->where('cards.type', 'Base');
+            ->where('cards.type', 'Base')
+            ->withDefaultOrder();
     }
 
     /**

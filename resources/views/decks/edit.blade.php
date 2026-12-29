@@ -7,6 +7,10 @@
             fn($c) => [
                 'card_id' => $c->id,
                 'name' => $c->title ? "{$c->name}, {$c->title}" : $c->name,
+                'sort_name' => $c->name,
+                'legal_date' => (string) $c->expansionModel?->legal_date,
+                'rotation' => (string) $c->expansionModel?->rotation,
+                'expansion' => $c->expansion,
                 'type' => $c->type,
                 'quantity' => (int) ($mainQty[$c->id] ?? 0),
                 'sideboard' => (int) ($sideQty[$c->id] ?? 0),
@@ -20,6 +24,8 @@
         ->values();
     $editorConfig = [
         'rows' => $rows,
+        'order' => $order->value,
+        'editUrl' => route('decks.edit', [$deck->user->name, $deck->name]),
         'format' => $deck->format->value,
         'searchUrl' => route('decks.search-cards', [$deck->user->name, $deck->name]),
     ];
@@ -135,6 +141,16 @@
                         <input type="hidden" :name="`cards[${i}][sideboard]`" :value="row.sideboard">
                     </div>
                 </template>
+
+                {{-- Ordine delle carte: cambia nel browser, senza perdere le modifiche non salvate --}}
+                <div role="group" aria-label="Ordine delle carte"
+                    class="inline-flex overflow-hidden rounded-md border border-gray-200 dark:border-gray-700">
+                    @foreach (\App\Enums\CardOrder::cases() as $case)
+                        <button type="button" @click="setOrder('{{ $case->value }}')" :aria-pressed="order === '{{ $case->value }}'"
+                            :class="order === '{{ $case->value }}' ? 'bg-indigo-600 text-white' : 'bg-white text-gray-700 dark:bg-gray-800 dark:text-gray-200'"
+                            class="px-3 py-1.5 text-xs font-medium {{ $loop->first ? '' : 'border-l border-gray-200 dark:border-gray-700' }}">{{ $case->label() }}</button>
+                    @endforeach
+                </div>
 
                 @foreach (['quantity' => 'Carte nel mazzo', 'sideboard' => 'Sideboard'] as $zone => $zoneTitle)
                     @php $other = $zone === 'quantity' ? 'sideboard' : 'quantity'; @endphp
@@ -317,6 +333,7 @@
                 format: config.format,
                 initial: '',
                 lastPage: 1,
+                order: config.order,
                 loading: false,
                 page: 1,
                 results: [],
@@ -465,6 +482,10 @@
                     this.rows.push({
                         card_id: card.id,
                         name: card.title ? `${card.name}, ${card.title}` : card.name,
+                        sort_name: card.name,
+                        legal_date: card.legal_date || '',
+                        rotation: card.rotation || '',
+                        expansion: card.expansion,
                         type: card.type,
                         quantity: zone === 'quantity' ? 1 : 0,
                         sideboard: zone === 'sideboard' ? 1 : 0,
@@ -478,6 +499,15 @@
                     this.sortRows();
                 },
 
+                // cambia l'ordine e lo fa ricordare al server (stessa sessione delle altre pagine)
+                setOrder(order) {
+                    this.order = order;
+                    this.sortRows();
+                    fetch(`${config.editUrl}?ordine=${order}`, {
+                        method: 'HEAD'
+                    });
+                },
+
                 sortRows() {
                     const typeGeneric = (t) =>
                         t === 'Leader' ? 0 : t === 'Base' ? 1 : 2;
@@ -486,6 +516,15 @@
                         t === 'Unità' ? 0 : t === 'Miglioria' ? 1 : t === 'Evento' ? 2 : 3;
 
                     this.rows.sort((a, b) => {
+                        if (this.order === 'espansione') {
+                            return a.legal_date.localeCompare(b.legal_date) || a.expansion.localeCompare(b.expansion) ||
+                                (a.number ?? 0) - (b.number ?? 0);
+                        }
+
+                        // 0. Rotazione, poi l'ordine di default
+                        const r = a.rotation.localeCompare(b.rotation);
+                        if (r !== 0) return r;
+
                         // 1. Tipo generico (Leader -> Base -> altro)
                         const g = typeGeneric(a.type) - typeGeneric(b.type);
                         if (g !== 0) return g;
@@ -510,14 +549,18 @@
                         if (c !== 0) return c;
 
                         // 5. Nome alfabetico
-                        const n = a.name.localeCompare(b.name, 'it');
+                        const n = a.sort_name.localeCompare(b.sort_name, 'it');
                         if (n !== 0) return n;
 
-                        // 6. Numero carta
+                        // 6. Data legale dell'espansione
+                        const d = a.legal_date.localeCompare(b.legal_date);
+                        if (d !== 0) return d;
+
+                        // 7. Numero carta
                         const num = (a.number ?? 0) - (b.number ?? 0);
                         if (num !== 0) return num;
 
-                        // 7. ID (tie-breaker stabile)
+                        // 8. ID (tie-breaker stabile)
                         return a.card_id < b.card_id ? -1 : a.card_id > b.card_id ? 1 : 0;
                     });
                 },

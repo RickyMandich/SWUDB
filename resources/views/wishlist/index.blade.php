@@ -41,6 +41,9 @@
             <x-input-error :messages="$errors->get('copie_leader_basi')" class="mt-2" />
         </form>
 
+        {{-- Ordine delle carte, sia in pagina sia nella lista da copiare --}}
+        <x-card-order-toggle :order="$order" />
+
         {{-- Lista da copiare o scaricare, nello stesso formato di quella delle mancanti --}}
         <div class="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800"
             x-data="wishlistExport({{ \Illuminate\Support\Js::from($exportRows) }}, {{ \Illuminate\Support\Js::from($rarities) }}, {{ \Illuminate\Support\Js::from($exportName) }})">

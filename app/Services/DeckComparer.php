@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\CardOrder;
 use App\Models\Card;
 use App\Models\Deck;
 use Illuminate\Support\Collection;
@@ -27,7 +28,7 @@ class DeckComparer
      *     curveA: array<int,int>, curveB: array<int,int>
      * }
      */
-    public function compare(Deck $a, Deck $b): array
+    public function compare(Deck $a, Deck $b, CardOrder $order = CardOrder::Rotation): array
     {
         $a->loadMissing('cards');
         $b->loadMissing('cards');
@@ -36,8 +37,7 @@ class DeckComparer
         $quantitiesB = $this->quantities($b);
 
         // un'unica query: arriva già nell'ordinamento di default di CardBuilder (aspetti, tipo, costo, nome...)
-        $cards = Card::whereIn('id', array_unique(array_merge(array_keys($quantitiesA), array_keys($quantitiesB))))
-            ->get()
+        $cards = $order->sort(Card::with('expansionModel')->whereIn('id', array_unique(array_merge(array_keys($quantitiesA), array_keys($quantitiesB))))->get())
             ->keyBy('id');
 
         $common = $onlyA = $onlyB = $changed = [];
@@ -70,11 +70,12 @@ class DeckComparer
         $b->loadMissing('sideboard');
         $sideA = $a->sideboard->keyBy('id');
         $sideB = $b->sideboard->keyBy('id');
-        $sideboard = $sideA->union($sideB)->map(fn (Card $card) => [
+        // riletta con Card::get() per avere l'unione delle due sideboard nell'ordine scelto
+        $sideboard = $order->sort(Card::with('expansionModel')->whereIn('id', $sideA->keys()->merge($sideB->keys())->unique()->values())->get())->map(fn (Card $card) => [
             'card' => $card,
             'a' => (int) ($sideA->get($card->id)?->pivot->quantity ?? 0),
             'b' => (int) ($sideB->get($card->id)?->pivot->quantity ?? 0),
-        ])->sortBy([['card.cost', 'asc'], ['card.name', 'asc']])->values()->all();
+        ])->values()->all();
 
         return [
             'sideboard' => $sideboard,
@@ -87,8 +88,8 @@ class DeckComparer
             'sharedCopies' => $sharedCopies,
             // due mazzi senza carte sono uguali: 100
             'similarity' => $biggest === 0 ? 100.0 : $sharedCopies / $biggest * 100.0,
-            'leadersA' => $a->cards->where('type', 'Leader')->values(),
-            'leadersB' => $b->cards->where('type', 'Leader')->values(),
+            'leadersA' => $order->sort($a->cards->loadMissing('expansionModel')->where('type', 'Leader')),
+            'leadersB' => $order->sort($b->cards->loadMissing('expansionModel')->where('type', 'Leader')),
             'baseA' => $a->cards->firstWhere('type', 'Base'),
             'baseB' => $b->cards->firstWhere('type', 'Base'),
             'curveA' => $this->curve($cards, $quantitiesA, $maxCost),

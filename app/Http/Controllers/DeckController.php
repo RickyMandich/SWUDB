@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\DeckFormat;
+use App\Enums\CardOrder;
 use App\Models\Card;
 use App\Models\CardLoan;
 use App\Models\Deck;
@@ -293,8 +294,10 @@ class DeckController extends Controller
         $validationErrors = DeckFormatValidatorFactory::make($deck->format)->validate($deck);
         $isLatest = ! $deck->nextVersion()->exists();
         $stats = $this->getDeckStatisticsData($deck);
+        $order = CardOrder::fromRequest(request());
+        $order->applyToDeck($deck);
 
-        return view('decks.show', compact('deck', 'validationErrors', 'isLatest') + $stats);
+        return view('decks.show', compact('deck', 'validationErrors', 'isLatest', 'order') + $stats);
     }
 
     /**
@@ -330,7 +333,8 @@ class DeckController extends Controller
             'a' => $a,
             'b' => $b,
             'options' => $options,
-            'comparison' => $a && $b ? $comparer->compare($a, $b) : null,
+            'comparison' => $a && $b ? $comparer->compare($a, $b, $order = CardOrder::fromRequest($request)) : null,
+            'order' => $order ?? CardOrder::fromRequest($request),
         ]);
     }
 
@@ -351,9 +355,10 @@ class DeckController extends Controller
         $perTurn = (int) ($validated['pesca'] ?? DrawProbability::DRAW_PER_TURN);
 
         $deck->load(['cards', 'user']);
+        $order = CardOrder::fromRequest($request);
+        $order->applyToDeck($deck);
         $main = $deck->cards
             ->reject(fn (Card $card) => in_array($card->type, ['Leader', 'Base']))
-            ->sortBy([['cost', 'asc'], ['name', 'asc']])
             ->values();
         $copies = fn (Card $card): int => (int) $card->pivot->quantity;
         $size = $main->sum($copies);
@@ -378,6 +383,7 @@ class DeckController extends Controller
             ->sortKeys();
 
         return view('decks.draws', [
+            'order' => $order,
             'deck' => $deck,
             'rows' => $rows,
             'size' => $size,
@@ -414,13 +420,14 @@ class DeckController extends Controller
         $deck = $this->resolveDeck($username, $deckname);
         Gate::authorize('update', $deck);
 
-        $deck->load(['cards.aspects', 'cards.traits', 'sideboard.aspects', 'leaders', 'baseCard', 'user']);
+        $deck->load(['cards.aspects', 'cards.traits', 'cards.expansionModel', 'sideboard.aspects', 'sideboard.expansionModel', 'leaders', 'baseCard', 'user']);
 
         $options = $search->filterOptions();
         $options['types'] = collect(Card::DECK_TYPES); // niente segnalini tra i badge del filtro
         $stats = $this->getDeckStatisticsData($deck);
+        $order = CardOrder::fromRequest(request()); // l'editor riordina nel browser (sortRows)
 
-        return view('decks.edit', ['deck' => $deck] + $options + $stats);
+        return view('decks.edit', ['deck' => $deck, 'order' => $order] + $options + $stats);
     }
 
     /**
@@ -597,7 +604,7 @@ class DeckController extends Controller
         $filters = $request->only(CardSearch::FILTER_KEYS);
         $filters['tipi'] = ($validated['tipi'] ?? []) ?: Card::DECK_TYPES; // senza tipo scelto: tutti i tipi da mazzo, mai i segnalini
 
-        $cards = $search->apply(Card::with('aspects'), $filters, baseCards: true)->paginate(30); // il numero di pagina lo legge da solo da ?page=
+        $cards = $search->apply(Card::with(['aspects', 'expansionModel']), $filters, baseCards: true)->paginate(30); // il numero di pagina lo legge da solo da ?page=
 
         return response()->json([
             'data' => $cards->getCollection()->map(fn (Card $card) => [
@@ -608,6 +615,9 @@ class DeckController extends Controller
                 'cost' => $card->cost,
                 'number' => $card->number,
                 'aspect_order' => $card->aspect_order_key,
+                'legal_date' => (string) $card->expansionModel?->legal_date,
+                'rotation' => (string) $card->expansionModel?->rotation,
+                'expansion' => $card->expansion,
                 'label' => $card->snippet,
                 'image' => $card->front_art_path ? asset('storage/'.$card->front_art_path) : null,
                 'thumb' => CardThumbnails::url($card->front_art_path),
@@ -628,7 +638,8 @@ class DeckController extends Controller
         $deck = $this->resolveDeck($username, $deckname, $version);
         Gate::authorize('view', $deck);
 
-        $content = $format === 'json' ? $exporter->toJson($deck) : $exporter->toText($deck);
+        $order = CardOrder::fromRequest(request());
+        $content = $format === 'json' ? $exporter->toJson($deck, $order) : $exporter->toText($deck, $order);
         $filename = (Str::slug($deck->name) ?: 'mazzo')."-v{$deck->version}.{$format}";
 
         return response($content, 200, [
@@ -721,7 +732,9 @@ class DeckController extends Controller
 
         // una sola query; `get()` applica l'ordinamento di default di CardBuilder (Leader, Base, aspetti, tipo, costo...) e `keyBy` lo conserva
         $cards = Card::whereIn('id', collect($quantities)->flatMap(fn ($q) => array_keys($q))->unique()->values())
-            ->get()->keyBy('id');
+            ->with('expansionModel')->get();
+        $order = CardOrder::fromRequest($request);
+        $cards = $order->sort($cards)->keyBy('id');
 
         // varianti acquistabili di ogni carta mostrata (menu del pulsante "Comprata"), per carta originale
         $variants = Card::whereIn('original_card_id', $cards->keys())->orderBy('expansion')->orderBy('variant_type')->get()->groupBy('original_card_id');
@@ -739,14 +752,13 @@ class DeckController extends Controller
 
         // lista da copiare/scaricare: le copie mancanti del tutto e quelle impegnate altrove contano entrambe come mancanti (anche se c'è una proxy, che dalla pagina si può escludere); i prestiti si aggiungono con la casella
         $exportIds = collect(['missing', 'reservedElsewhere', 'loaned'])->flatMap(fn ($key) => array_keys($gap[$key]))->unique()->values();
-        $exportCards = Card::whereIn('id', $exportIds)->get();
+        $exportCards = $order->sort(Card::with('expansionModel')->whereIn('id', $exportIds)->get());
         // cifre del numero più alto di ogni espansione: i numeri si riempiono di zeri fino a quella lunghezza (DB::table, per non applicare l'ordinamento di default di CardBuilder a una query con GROUP BY)
         $maxNumbers = DB::table('cards')->whereNull('original_card_id')->whereIn('expansion', $exportCards->pluck('expansion')->unique()->values())
             ->selectRaw('expansion, MAX(number) as max_number')->groupBy('expansion')->pluck('max_number', 'expansion');
         $exportRows = $exportCards->map(fn (Card $card) => [
             'id' => $card->id,
             'expansion' => $card->expansion,
-            'order' => (int) $card->number,
             'number' => str_pad((string) $card->number, strlen((string) ($maxNumbers[$card->expansion] ?? $card->number)), '0', STR_PAD_LEFT),
             'name' => $card->name,
             'title' => $card->title,
@@ -755,13 +767,13 @@ class DeckController extends Controller
             'reserved' => $gap['reservedElsewhere'][$card->id] ?? 0, // già compresa in `missing`
             'proxy' => $gap['proxy'][$card->id] ?? 0,
             'loaned' => $gap['loaned'][$card->id] ?? 0,
-        ])->sort(fn ($a, $b) => [$a['expansion'], $a['order']] <=> [$b['expansion'], $b['order']])->values()->all();
+        ])->values()->all();
         $rarities = collect(['Comune', 'Non Comune', 'Rara', 'Leggendaria', 'Speciale'])
             ->filter(fn ($rarity) => collect($exportRows)->contains('rarity', $rarity))->values()->all();
 
         // copie già desiderate, mostrate nel riquadro "Aggiungi ai desideri"
         $wishes = $user->wishlistCards()->whereIn('card_id', $exportIds)->pluck('quantity', 'card_id');
 
-        return view('decks.gap', compact('wishes', 'deck', 'mode', 'quantities', 'cards', 'summary', 'variants', 'loanLines', 'lenderNames', 'deckLenders', 'breakdown', 'otherDecks', 'exportRows', 'rarities'));
+        return view('decks.gap', compact('order', 'wishes', 'deck', 'mode', 'quantities', 'cards', 'summary', 'variants', 'loanLines', 'lenderNames', 'deckLenders', 'breakdown', 'otherDecks', 'exportRows', 'rarities'));
     }
 }

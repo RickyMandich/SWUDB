@@ -94,7 +94,7 @@ test('the lines to copy use the same format as the missing list, with leading ze
     WishlistCard::create(['user_id' => $user->id, 'card_id' => $low->id, 'quantity' => 2]);
     WishlistCard::create(['user_id' => $user->id, 'card_id' => $noTitle->id, 'quantity' => 1]);
 
-    $rows = $this->actingAs($user)->get(route('wishlist.index'))->assertOk()->viewData('exportRows');
+    $rows = $this->actingAs($user)->get(route('wishlist.index', ['ordine' => 'espansione']))->assertOk()->viewData('exportRows');
 
     expect($rows)->toHaveCount(2)
         ->and($rows[0])->toMatchArray(['expansion' => 'SOR', 'number' => '007', 'name' => 'Sette', 'title' => 'Il Titolo', 'rarity' => 'Rara', 'quantity' => 2])

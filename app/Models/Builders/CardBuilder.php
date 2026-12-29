@@ -2,6 +2,7 @@
 
 namespace App\Models\Builders;
 
+use App\Enums\CardOrder;
 use Illuminate\Database\Eloquent\Builder;
 
 class CardBuilder extends Builder
@@ -80,6 +81,24 @@ class CardBuilder extends Builder
             JOIN aspects a ON a.id = ca.aspect_id
             WHERE ca.card_id = cards.id)
         SQL;
+    }
+
+    /**
+     * Order chosen by the player (see CardOrder), for queries that paginate
+     * Ordine scelto dal giocatore (vedi CardOrder), per le query paginate
+     */
+    public function orderByCardOrder(CardOrder $order): static
+    {
+        $column = fn (string $name): string => "(SELECT e.{$name} FROM expansions e WHERE e.expansion = cards.expansion)";
+
+        if ($order === CardOrder::Rotation) {
+            $this->orderByRaw($column('rotation'));
+            $this->applyDefaultOrder();
+        } else {
+            $this->orderByRaw($column('legal_date'))->orderBy('cards.expansion')->orderBy('cards.number')->orderBy('cards.id');
+        }
+
+        return $this;
     }
 
     public function withDefaultOrder(): static

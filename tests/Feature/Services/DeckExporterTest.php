@@ -5,7 +5,7 @@ use App\Models\User;
 use App\Services\DeckExporter;
 use App\Services\DeckImporter;
 
-test('toText writes the Leaders, Base and Deck sections in order, sorted by cost then name', function () {
+test('toText writes the Leaders, Base and Deck sections in order, each in the default card order', function () {
     $user = User::factory()->create(['name' => 'alice']);
     $leader = makeCard(['type' => 'Leader', 'name' => 'Luke Skywalker', 'title' => 'Jedi Knight', 'cost' => 6]);
     $base = makeCard(['type' => 'Base', 'name' => 'Echo Base', 'cost' => 0]);

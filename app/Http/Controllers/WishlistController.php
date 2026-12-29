@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\CardOrder;
 use App\Models\Card;
 use App\Models\Deck;
 use App\Models\WishlistCard;
@@ -22,38 +23,39 @@ class WishlistController extends Controller
     public const PER_PAGE = 24;
 
     /**
-     * The user's wishlist: cards in the default order, buyable variants and the lines to copy or download
-     * Lista desideri dell'utente: carte nell'ordine di default, varianti acquistabili e righe da copiare o scaricare
+     * The user's wishlist: cards in the order chosen by the player, buyable variants and the lines to copy or download
+     * Lista desideri dell'utente: carte nell'ordine scelto dal giocatore, varianti acquistabili e righe da copiare o scaricare
      */
     public function index(Request $request): View|RedirectResponse
     {
         $wishes = $request->user()->wishlistCards()->pluck('quantity', 'card_id');
 
-        // la pagina mostra 24 carte per volta, nell'ordine di default di CardBuilder
-        $cards = Card::with(['aspects', 'traits'])->whereIn('id', $wishes->keys())->paginate(self::PER_PAGE);
+        // la pagina mostra 24 carte per volta, per rotazione (default) o per espansione
+        $order = CardOrder::fromRequest($request);
+        $cards = Card::with(['aspects', 'traits'])->whereIn('id', $wishes->keys())->orderByCardOrder($order)->paginate(self::PER_PAGE);
         if ($cards->isEmpty() && $cards->total() > 0) {
             return redirect()->route('wishlist.index', ['page' => $cards->lastPage()]); // tolta l'ultima carta dell'ultima pagina
         }
         $variants = Card::whereIn('original_card_id', $cards->pluck('id'))->orderBy('expansion')->orderBy('variant_type')->get()->groupBy('original_card_id');
 
         // la lista da copiare comprende tutti i desideri, non solo la pagina: query leggera senza modelli
-        $wished = Card::whereIn('id', $wishes->keys())->toBase()->get(['id', 'expansion', 'number', 'name', 'title', 'rarity']);
+        $wished = Card::whereIn('id', $wishes->keys())->orderByCardOrder($order)->toBase()->get(['id', 'expansion', 'number', 'name', 'title', 'rarity']);
 
         // cifre del numero più alto di ogni espansione: stessa regola di decks.gap (piano 23), le due logiche vanno tenute uguali
         $maxNumbers = DB::table('cards')->whereNull('original_card_id')->whereIn('expansion', $wished->pluck('expansion')->unique()->values())
             ->selectRaw('expansion, MAX(number) as max_number')->groupBy('expansion')->pluck('max_number', 'expansion');
         $exportRows = $wished->map(fn (object $card) => [
             'expansion' => $card->expansion,
-            'order' => (int) $card->number,
             'number' => str_pad((string) $card->number, strlen((string) ($maxNumbers[$card->expansion] ?? $card->number)), '0', STR_PAD_LEFT),
             'name' => $card->name,
             'title' => $card->title,
             'rarity' => $card->rarity,
             'quantity' => (int) $wishes[$card->id],
-        ])->sort(fn ($a, $b) => [$a['expansion'], $a['order']] <=> [$b['expansion'], $b['order']])->values()->all();
+        ])->values()->all();
         $rarities = collect(CardSearch::RARITIES)->filter(fn ($rarity) => collect($exportRows)->contains('rarity', $rarity))->values()->all();
 
         return view('wishlist.index', [
+            'order' => $order,
             'cards' => $cards,
             'wishes' => $wishes,
             'variants' => $variants,
