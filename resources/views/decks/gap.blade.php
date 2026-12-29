@@ -175,6 +175,9 @@
                 @endif
             </div>
 
+            {{-- Ordine delle carte, sia in pagina sia nella lista da copiare --}}
+            <x-card-order-toggle :order="$order" />
+
             {{-- Toggle mancanti / presenti / tutte: tre link GET, la scelta resta nell'URL --}}
             <nav aria-label="Modalità"
                 class="inline-flex overflow-hidden rounded-md border border-gray-200 dark:border-gray-700">
@@ -188,7 +191,7 @@
             </nav>
 
             @foreach ($sections as $section)
-                {{-- carte della sezione, nell'ordine di default di $cards --}}
+                {{-- carte della sezione, nell'ordine scelto (quello di $cards) --}}
                 @php
                     $rows = $cards->filter(fn($card) => isset($quantities[$section['key']][$card->id]));
                 @endphp

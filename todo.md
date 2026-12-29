@@ -58,6 +58,7 @@
 | 48 | [Avanzamento delle miniature](todo/48-avanzamentoMiniature.md) | codice fatto, da verificare dopo il deploy |
 | 49 | [Mazzi aggiornabili da link](todo/49-mazziAggiornabili.md) | codice fatto, da verificare dopo il deploy |
 | 50 | [Sideboard nei mazzi](todo/50-sideboard.md) | codice fatto, da verificare dopo il deploy |
+| 52 | [Ordine per rotazione o espansione](todo/52-ordineRotazione.md) | codice fatto, da verificare dopo il deploy |
 | — | [Dark mode UI](todo/darkModeUi.md) | ✅ chiuso |
 
 ## Modifiche piccole (senza piano)

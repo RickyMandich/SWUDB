@@ -9,11 +9,11 @@
         'Eventi' => 3,
     ];
 
-    $sideboard = $deck->sideboard; // le relazioni del mazzo arrivano già nell'ordine di default
+    $sideboard = $deck->sideboard; // il mazzo arriva già nell'ordine scelto
 
     $groups = $body
         ->groupBy('type')
-        ->sortBy(fn($cards, $key) => $groupOrder[$key] ?? 99); // dentro ogni gruppo resta l'ordine di default
+        ->sortBy(fn($cards, $key) => $groupOrder[$key] ?? 99); // dentro ogni gruppo resta l'ordine scelto
 
     if ($sideboard->isNotEmpty()) {
         $groups->put('Sideboard', $sideboard); // in coda, con la stessa grafica degli altri gruppi
@@ -159,6 +159,8 @@
                     @endif
                 </p>
             </x-bladewind.card>
+
+            <x-card-order-toggle :order="$order" />
 
             @foreach ($groups as $type => $cards)
                 <x-bladewind.card class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">

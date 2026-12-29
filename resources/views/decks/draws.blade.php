@@ -18,6 +18,7 @@
 
     <div class="py-8">
         <div class="mx-auto max-w-5xl space-y-6 px-4 sm:px-6 lg:px-8">
+            <x-card-order-toggle :order="$order" />
             {{-- Ipotesi del calcolo: dichiarate in chiaro e modificabili --}}
             <x-bladewind.card class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
                 <h3 class="mb-2 font-semibold text-gray-800 dark:text-gray-100">Ipotesi</h3>
