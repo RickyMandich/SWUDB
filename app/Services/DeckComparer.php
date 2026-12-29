@@ -70,11 +70,12 @@ class DeckComparer
         $b->loadMissing('sideboard');
         $sideA = $a->sideboard->keyBy('id');
         $sideB = $b->sideboard->keyBy('id');
-        $sideboard = $sideA->union($sideB)->map(fn (Card $card) => [
+        // riletta con Card::get() per avere l'unione delle due sideboard nell'ordine di default
+        $sideboard = Card::whereIn('id', $sideA->keys()->merge($sideB->keys())->unique()->values())->get()->map(fn (Card $card) => [
             'card' => $card,
             'a' => (int) ($sideA->get($card->id)?->pivot->quantity ?? 0),
             'b' => (int) ($sideB->get($card->id)?->pivot->quantity ?? 0),
-        ])->sortBy([['card.cost', 'asc'], ['card.name', 'asc']])->values()->all();
+        ])->values()->all();
 
         return [
             'sideboard' => $sideboard,

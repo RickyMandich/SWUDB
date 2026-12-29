@@ -353,7 +353,6 @@ class DeckController extends Controller
         $deck->load(['cards', 'user']);
         $main = $deck->cards
             ->reject(fn (Card $card) => in_array($card->type, ['Leader', 'Base']))
-            ->sortBy([['cost', 'asc'], ['name', 'asc']])
             ->values();
         $copies = fn (Card $card): int => (int) $card->pivot->quantity;
         $size = $main->sum($copies);
@@ -414,7 +413,7 @@ class DeckController extends Controller
         $deck = $this->resolveDeck($username, $deckname);
         Gate::authorize('update', $deck);
 
-        $deck->load(['cards.aspects', 'cards.traits', 'sideboard.aspects', 'leaders', 'baseCard', 'user']);
+        $deck->load(['cards.aspects', 'cards.traits', 'cards.expansionModel', 'sideboard.aspects', 'sideboard.expansionModel', 'leaders', 'baseCard', 'user']);
 
         $options = $search->filterOptions();
         $options['types'] = collect(Card::DECK_TYPES); // niente segnalini tra i badge del filtro
@@ -597,7 +596,7 @@ class DeckController extends Controller
         $filters = $request->only(CardSearch::FILTER_KEYS);
         $filters['tipi'] = ($validated['tipi'] ?? []) ?: Card::DECK_TYPES; // senza tipo scelto: tutti i tipi da mazzo, mai i segnalini
 
-        $cards = $search->apply(Card::with('aspects'), $filters, baseCards: true)->paginate(30); // il numero di pagina lo legge da solo da ?page=
+        $cards = $search->apply(Card::with(['aspects', 'expansionModel']), $filters, baseCards: true)->paginate(30); // il numero di pagina lo legge da solo da ?page=
 
         return response()->json([
             'data' => $cards->getCollection()->map(fn (Card $card) => [
@@ -608,6 +607,7 @@ class DeckController extends Controller
                 'cost' => $card->cost,
                 'number' => $card->number,
                 'aspect_order' => $card->aspect_order_key,
+                'legal_date' => (string) $card->expansionModel?->legal_date,
                 'label' => $card->snippet,
                 'image' => $card->front_art_path ? asset('storage/'.$card->front_art_path) : null,
                 'thumb' => CardThumbnails::url($card->front_art_path),

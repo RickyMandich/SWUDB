@@ -67,17 +67,17 @@ class DeckExporter
         return json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
     }
 
-    /** Sideboard sorted like the deck / Sideboard ordinata come il mazzo */
+    /** Sideboard in the default card order / Sideboard nell'ordine di default delle carte */
     private function sideboardCards(Deck $deck): Collection
     {
         $deck->loadMissing('sideboard');
 
-        return $deck->sideboard->sortBy([['cost', 'asc'], ['name', 'asc']])->values();
+        return $deck->sideboard;
     }
 
     /**
-     * Leaders, bases and the rest of the deck, the rest sorted by cost then name
-     * Leader, basi e resto del mazzo, il resto ordinato per costo e poi per nome
+     * Leaders, bases and the rest of the deck, each in the default card order
+     * Leader, basi e resto del mazzo, ognuno nell'ordine di default delle carte
      *
      * @return array{0: Collection<int, Card>, 1: Collection<int, Card>, 2: Collection<int, Card>}
      */
@@ -85,7 +85,7 @@ class DeckExporter
     {
         $deck->loadMissing('cards', 'user');
 
-        $cards = $deck->cards->sortBy([['cost', 'asc'], ['name', 'asc']]);
+        $cards = $deck->cards;
 
         return [
             $cards->where('type', 'Leader')->values(),

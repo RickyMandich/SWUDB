@@ -9,12 +9,11 @@
         'Eventi' => 3,
     ];
 
-    $sideboard = $deck->sideboard->sortBy([['cost', 'asc'], ['name', 'asc']]);
+    $sideboard = $deck->sideboard; // le relazioni del mazzo arrivano già nell'ordine di default
 
     $groups = $body
         ->groupBy('type')
-        ->sortBy(fn($cards, $key) => $groupOrder[$key] ?? 99)
-        ->map(fn($g) => $g->sortBy([['cost', 'asc'], ['name', 'asc']]));
+        ->sortBy(fn($cards, $key) => $groupOrder[$key] ?? 99); // dentro ogni gruppo resta l'ordine di default
 
     if ($sideboard->isNotEmpty()) {
         $groups->put('Sideboard', $sideboard); // in coda, con la stessa grafica degli altri gruppi

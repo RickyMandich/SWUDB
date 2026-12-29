@@ -61,6 +61,8 @@
 | — | [Dark mode UI](todo/darkModeUi.md) | ✅ chiuso |
 
 ## Modifiche piccole (senza piano)
+- [x] Ordine delle liste di carte (2026-12-29): le relazioni del mazzo usano l'ordine di default; tolti i riordinamenti per costo e nome in pagina mazzo, sideboard, probabilità di pescata, export TXT/JSON e confronto; nell'editor aggiunta la `legal_date` dell'espansione come nel catalogo; test in `tests/Feature/Decks/DeckCardOrderTest.php`, README aggiornato
+- [ ] Da provare a mano dopo il deploy: pagina di un mazzo con carte di aspetti diversi, sideboard ed editor (aggiunta di una carta)
 - [x] Import mazzi (2026-12-24): col nome lasciato vuoto si usa quello del mazzo importato (con `(2)`, `(3)`... se già usato); test e README aggiornati
 - [ ] Da provare a mano dopo il deploy: import da un link di swudb.com senza scrivere il nome
 - [ ] Da decidere: nelle ristampe il riconoscimento è per nome e statistiche; se sbaglia qualcosa, salvare in import il legame tra le stampe della stessa carta

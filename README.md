@@ -78,6 +78,8 @@ Sito: <https://unlimiteddb.mandich.dev> (host impostato da `SITE_HOST` nel `.env
 - Titoli e anteprime (piano 27): `<x-app-layout>` e `<x-guest-layout>` accettano `title`, `description` e `image`; `layouts/meta.blade.php` ne ricava `<title>Pagina · Nome sito</title>`, la meta description e i tag Open Graph (`og:image` solo se c'è l'immagine, per la scheda carta). Ogni vista con un layout deve avere `title` (lo controlla `tests/Feature/PageMetaTest.php`). Il nome del sito nel titolo viene da `APP_NAME` del `.env`. Tutte le immagini delle carte hanno `loading="lazy"` (griglie, righe, copertine, dettaglio mazzo, dettaglio carta, anteprime): va aggiunto anche alle nuove. Griglie, righe e copertine usano le miniature (vedi "Miniature delle carte"). Il retro in `cards/show` ha anche `fetchpriority="low"`.
 - Nessuno scheduler nel compose di sviluppo (voluto: `cards:scan` si lancia a mano). In produzione `schedule:work` gira come programma di `docker/supervisor/worker.conf` nel container `worker`.
 
+**Ordine delle carte.** Le liste di carte usano l'ordine di default di `CardBuilder` (Leader, Base, poi aspetti, tipo, costo, nome, `legal_date` dell'espansione, numero): catalogo, collezione, desideri, mazzo (dentro i gruppi Unità / Miglioria / Evento e nella sideboard), editor, carte mancanti, confronto, probabilità di pescata, export TXT/JSON e API. Fanno eccezione, di proposito: le liste da copiare di mancanti e desideri (per espansione e numero, per cercare le carte in scatole e raccoglitori), le ristampe (per numero dentro ogni set) e le ultime uscite (prima la data di inserimento).
+
 ## Stack
 
 | Livello | Tecnologia |
@@ -117,7 +119,7 @@ app/
   Jobs/NotifyAdminJob.php             messaggio Telegram alla chat admin (in coda)
   Mail/                               NewCardsEmail, AdminScanReportEmail
   Models/                             Aspect, Card, CardLoan, CardTrait, CollectionCard, Deck, DeckCard, Expansion, ProxyCard, SystemError, Tag, User
-  Models/Builders/CardBuilder.php     builder Eloquent di `Card` con ordinamento di default (usato da `/carte`; si applica solo se la query non ha già un `orderBy`)
+  Models/Builders/CardBuilder.php     builder Eloquent di `Card` con ordinamento di default (usato da tutte le liste di carte; si applica solo se la query non ha già un `orderBy`; le relazioni `cards`, `sideboard`, `leaders` e `baseCard` di `Deck` lo chiedono con `withDefaultOrder()`, perché una relazione non passa da `get()`)
   Services/                           CardImageDownloader (immagini carta in storage), CardSearch (filtri catalogo), TelegramService + TelegramActionResult (Telegram), SwuCardMapper (trasforma una stampa della nuova API nei campi del DB), CardScanRun (contatori, lista d'attesa e chiusura dello scan), DeckValidation/ (validator per formato del mazzo e factory), DeckExporter e DeckImporter (export/import dei mazzi), DeckGapCalculator (carte mancanti/presenti rispetto a collezione, proxy e prestiti), WishlistFiller (riempie la lista desideri: da un mazzo, completamento, carte nuove)
 bash/                                 script di commit/versionamento/FTP (vedi "Versionamento")
 deploy/                               hook di deploy del sito, eseguiti dalla VM: `pre-deploy.sh` (crea `public/build`) e `post-deploy.sh` (`migrate --force`, `queue:restart`, reload di nginx, `cards:thumbnails` in background)

@@ -7,6 +7,8 @@
             fn($c) => [
                 'card_id' => $c->id,
                 'name' => $c->title ? "{$c->name}, {$c->title}" : $c->name,
+                'sort_name' => $c->name,
+                'legal_date' => (string) $c->expansionModel?->legal_date,
                 'type' => $c->type,
                 'quantity' => (int) ($mainQty[$c->id] ?? 0),
                 'sideboard' => (int) ($sideQty[$c->id] ?? 0),
@@ -465,6 +467,8 @@
                     this.rows.push({
                         card_id: card.id,
                         name: card.title ? `${card.name}, ${card.title}` : card.name,
+                        sort_name: card.name,
+                        legal_date: card.legal_date || '',
                         type: card.type,
                         quantity: zone === 'quantity' ? 1 : 0,
                         sideboard: zone === 'sideboard' ? 1 : 0,
@@ -510,14 +514,18 @@
                         if (c !== 0) return c;
 
                         // 5. Nome alfabetico
-                        const n = a.name.localeCompare(b.name, 'it');
+                        const n = a.sort_name.localeCompare(b.sort_name, 'it');
                         if (n !== 0) return n;
 
-                        // 6. Numero carta
+                        // 6. Data legale dell'espansione
+                        const d = a.legal_date.localeCompare(b.legal_date);
+                        if (d !== 0) return d;
+
+                        // 7. Numero carta
                         const num = (a.number ?? 0) - (b.number ?? 0);
                         if (num !== 0) return num;
 
-                        // 7. ID (tie-breaker stabile)
+                        // 8. ID (tie-breaker stabile)
                         return a.card_id < b.card_id ? -1 : a.card_id > b.card_id ? 1 : 0;
                     });
                 },
