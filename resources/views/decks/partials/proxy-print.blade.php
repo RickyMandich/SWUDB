@@ -41,18 +41,29 @@
         <details class="mt-3 text-sm text-gray-700 dark:text-gray-200" x-show="leftOut.length > 0">
             <summary class="cursor-pointer font-medium">Aggiungi singole carte (<span x-text="leftOut.length"></span> fuori dai filtri)</summary>
             <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
-                Spuntando una carta entrano tutte le copie che non possiedi, anche se un filtro la esclude.
+                Per ogni carta scegli quante copie stampare, anche se un filtro la esclude.
             </p>
+            <div class="mt-2 flex flex-wrap gap-2">
+                <x-secondary-button type="button" @click="addAll()">Aggiungi tutte</x-secondary-button>
+                <x-secondary-button type="button" @click="manual = {}">Torna ai filtri</x-secondary-button>
+            </div>
             <ul class="mt-2 max-h-80 divide-y divide-gray-200 overflow-y-auto dark:divide-gray-700">
                 <template x-for="row in leftOut" :key="row.id">
-                    <li>
-                        <label class="flex items-center gap-3 py-1">
-                            <input type="checkbox" x-model="extra[row.id]" class="{{ $checkbox }}">
-                            <span class="min-w-0 flex-1"
-                                x-text="`${fullQuantity(row)} × ${row.name}${row.title ? ' - ' + row.title : ''}`"></span>
-                            <span class="shrink-0 text-xs text-gray-500 dark:text-gray-400"
-                                x-text="`${row.expansion} ${row.number} · ${row.rarity}`"></span>
-                        </label>
+                    <li class="flex flex-wrap items-center gap-3 py-1">
+                        <span class="min-w-40 flex-1">
+                            <span class="block" x-text="`${row.name}${row.title ? ' - ' + row.title : ''}`"></span>
+                            <span class="block text-xs text-gray-500 dark:text-gray-400"
+                                x-text="`${row.expansion} ${row.number} · ${row.rarity} · ne mancano ${fullQuantity(row)}`"></span>
+                        </span>
+                        <input type="number" min="0" :max="fullQuantity(row)" inputmode="numeric" :value="printQuantity(row)"
+                            @change="setQuantity(row, $event.target.value); $event.target.value = printQuantity(row)"
+                            :aria-label="`Copie da stampare di ${row.name}`"
+                            class="w-20 rounded-md border-gray-300 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100">
+                        <button type="button" @click="setQuantity(row, fullQuantity(row))"
+                            :aria-label="`Tutte le copie di ${row.name}`"
+                            class="rounded-md border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-100 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700">
+                            Tutte
+                        </button>
                     </li>
                 </template>
             </ul>

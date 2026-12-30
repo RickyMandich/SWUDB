@@ -271,7 +271,8 @@
                                             @endif
                                             @if ($canBuy || $canProxy || $canLoan)
                                                 <x-gap-actions :card="$card" :variants="$variants[$card->id] ?? collect()"
-                                                    :buy="$canBuy" :proxy="$canProxy" :loan="$canLoan" />
+                                                    :buy="$canBuy" :proxy="$canProxy" :loan="$canLoan"
+                                                    :missing="($section['all'] ?? false) ? $shortfall : $quantities[$section['key']][$card->id]" />
                                             @endif
                                             @if ($showLines)
                                                 {{-- una riga per prestito di questo mazzo: nome di chi ha prestato, copie e "Restituita" (elimina la riga) --}}
@@ -393,7 +394,7 @@
             if (buy) {
                 gapRun(buy, "{{ route('collection.add') }}", 'POST', {
                     card_id: buy.dataset.card,
-                    quantity: 1
+                    quantity: parseInt(buy.dataset.quantity || '1', 10)
                 });
                 return;
             }

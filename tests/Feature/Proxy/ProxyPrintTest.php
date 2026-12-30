@@ -86,6 +86,18 @@ test('the print list has official tokens once, never deck cards, plus the own on
     expect(array_column((new ProxySheet)->tokens($user), 'name'))->toBe(['Il mio', 'Droide da battaglia']);
 });
 
+test('the gap page can buy all the missing copies at once', function () {
+    $user = User::factory()->create();
+    $card = makeCard();
+    $deck = makeDeck($user, [[$card, 3]]);
+
+    $this->actingAs($user)->get(route('decks.gap', [$user->name, $deck->name]))
+        ->assertOk()->assertSee('Comprate tutte (+3)')->assertSee('data-quantity="3"', false);
+
+    $this->postJson(route('collection.add'), ['card_id' => $card->id, 'quantity' => 3])->assertOk()->assertJson(['quantity' => 3]);
+    $this->get(route('decks.gap', [$user->name, $deck->name]))->assertDontSee('Comprate tutte');
+});
+
 test('the gap page offers the proxy PDF with the card images and the tokens', function () {
     $user = User::factory()->create();
     $card = makeCard(['name' => 'Leader mancante', 'type' => 'Leader', 'front_art_path' => 'cards/SOR/1-front.png', 'back_art_path' => 'cards/SOR/1-back.png']);

@@ -1,8 +1,8 @@
 {{-- resources/views/components/gap-actions.blade.php --}}
 {{-- Pulsanti di una riga di decks/gap. I click sono gestiti dallo script di decks/gap.blade.php (delegazione sugli attributi data-gap-*) --}}
 {{-- Il campo del nome del prestito usa il <datalist id="lender-names"> della pagina (un solo elenco per tutte le righe) --}}
-{{-- Flag: `buy` mostra "Comprata +1", `proxy` mostra "Proxy +1", `loan` mostra "Prestito" (il prestito è per il mazzo della pagina, che lo script manda come deck_id) --}}
-@props(['card', 'variants' => collect(), 'buy' => true, 'proxy' => true, 'loan' => true])
+{{-- Flag: `buy` mostra "Comprata +1", `proxy` mostra "Proxy +1", `loan` mostra "Prestito" (il prestito è per il mazzo della pagina, che lo script manda come deck_id); `missing` > 1 aggiunge i pulsanti per comprarle tutte insieme --}}
+@props(['card', 'variants' => collect(), 'buy' => true, 'proxy' => true, 'loan' => true, 'missing' => 0])
 <div class="flex flex-wrap items-center gap-2" x-data="{ menu: false, loan: false }" @click.outside="loan = false">
     {{-- Comprata: il pulsante principale aggiunge la versione base, la freccia permette di scegliere una variante --}}
     @if ($buy)
@@ -20,17 +20,31 @@
                 <ul x-show="menu" style="display: none;"
                     class="absolute left-0 top-full z-20 mt-1 max-h-64 w-60 overflow-y-auto rounded-md border border-gray-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-800">
                     @foreach ($variants as $variant)
-                        <li>
+                        <li class="flex items-center">
                             <button type="button" data-gap-add data-card="{{ $variant->id }}"
                                 class="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm text-gray-800 hover:bg-gray-100 dark:text-gray-100 dark:hover:bg-gray-700">
                                 <span>{{ $variant->variant_type ?? 'Variante' }}</span>
                                 <span class="text-xs text-gray-500 dark:text-gray-400">{{ $variant->expansion }}-{{ $variant->number }}</span>
                             </button>
+                            @if ($missing > 1)
+                                <button type="button" data-gap-add data-card="{{ $variant->id }}" data-quantity="{{ $missing }}"
+                                    aria-label="Comprate tutte e {{ $missing }} in questa versione"
+                                    class="mr-2 shrink-0 rounded-md bg-green-600 px-2 py-1 text-xs font-semibold text-white hover:bg-green-700 disabled:opacity-50">
+                                    ×{{ $missing }}
+                                </button>
+                            @endif
                         </li>
                     @endforeach
                 </ul>
             @endif
         </div>
+    @endif
+
+    @if ($buy && $missing > 1)
+        <button type="button" data-gap-add data-card="{{ $card->id }}" data-quantity="{{ $missing }}"
+            class="rounded-md border border-green-600 px-3 py-1.5 text-xs font-semibold text-green-700 hover:bg-green-50 disabled:opacity-50 dark:text-green-400 dark:hover:bg-gray-700">
+            Comprate tutte (+{{ $missing }})
+        </button>
     @endif
 
     {{-- Proxy: ne aggiunge 1 (le proxy sono dell'utente, per carta originale; non coprono le copie mancanti, che restano tali) --}}

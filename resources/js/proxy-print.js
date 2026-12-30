@@ -35,7 +35,7 @@ export default (rows, tokens, rarities, fileName) => ({
     includeLoaned: true,
     includeReserved: true,
     selected: rarities.filter((rarity) => DEFAULT_RARITIES.includes(rarity)),
-    extra: {}, // carte aggiunte a mano anche se un filtro le esclude
+    manual: {}, // copie scelte a mano per carta: valgono al posto di quello che dicono i filtri
     tokenQty: {},
     busy: false,
     error: '',
@@ -69,9 +69,22 @@ export default (rows, tokens, rarities, fileName) => ({
         return this.rows.filter((row) => this.filteredQuantity(row) < this.fullQuantity(row));
     },
 
+    printQuantity(row) {
+        return this.manual[row.id] ?? this.filteredQuantity(row);
+    },
+
+    // da 0 a tutte le copie che non possiedi
+    setQuantity(row, value) {
+        this.manual[row.id] = Math.min(this.fullQuantity(row), Math.max(0, parseInt(value, 10) || 0));
+    },
+
+    addAll() {
+        this.leftOut.forEach((row) => this.setQuantity(row, this.fullQuantity(row)));
+    },
+
     get deckItems() {
         return this.rows
-            .map((row) => ({ images: row.images, quantity: this.extra[row.id] ? this.fullQuantity(row) : this.filteredQuantity(row), name: row.name }))
+            .map((row) => ({ images: row.images, quantity: this.printQuantity(row), name: row.name }))
             .filter((item) => item.quantity > 0);
     },
 

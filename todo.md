@@ -63,6 +63,7 @@
 | — | [Dark mode UI](todo/darkModeUi.md) | ✅ chiuso |
 
 ## Modifiche piccole (senza piano)
+- [x] Carte mancanti (2026-12-30): "Comprate tutte" per aggiungere in un colpo le copie in collezione; nel PDF proxy si sceglie il numero di copie di ogni carta fuori dai filtri
 - [x] PDF delle proxy (2026-12-30): di default solo Rara, Leggendaria e Speciale; "Aggiungi singole carte" per quelle fuori dai filtri
 - [x] Ordine delle liste di carte (2026-12-29): le relazioni del mazzo usano l'ordine di default; tolti i riordinamenti per costo e nome in pagina mazzo, sideboard, probabilità di pescata, export TXT/JSON e confronto; nell'editor aggiunta la `legal_date` dell'espansione come nel catalogo; test in `tests/Feature/Decks/DeckCardOrderTest.php`, README aggiornato
 - [ ] Da provare a mano dopo il deploy: pagina di un mazzo con carte di aspetti diversi, sideboard ed editor (aggiunta di una carta)
