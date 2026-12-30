@@ -25,13 +25,17 @@ async function loadImage(url) {
     return { bytes: new Uint8Array(await jpeg.arrayBuffer()), type: 'jpg' };
 }
 
+// rarità stampate di default: comuni e non comuni si scelgono a mano
+const DEFAULT_RARITIES = ['Rara', 'Leggendaria', 'Speciale'];
+
 export default (rows, tokens, rarities, fileName) => ({
     rows,
     tokens,
     includeProxy: true,
     includeLoaned: true,
     includeReserved: true,
-    selected: [...rarities],
+    selected: rarities.filter((rarity) => DEFAULT_RARITIES.includes(rarity)),
+    extra: {}, // carte aggiunte a mano anche se un filtro le esclude
     tokenQty: {},
     busy: false,
     error: '',
@@ -50,10 +54,24 @@ export default (rows, tokens, rarities, fileName) => ({
         return Math.max(0, total);
     },
 
+    // tutte le copie che non possiedi davvero (`missing` comprende già le impegnate altrove)
+    fullQuantity(row) {
+        return row.missing + row.loaned;
+    },
+
+    // copie che passano i filtri di gruppo e di rarità
+    filteredQuantity(row) {
+        return this.selected.includes(row.rarity) ? this.quantity(row) : 0;
+    },
+
+    // carte di cui i filtri lasciano fuori almeno una copia: si possono aggiungere una per una
+    get leftOut() {
+        return this.rows.filter((row) => this.filteredQuantity(row) < this.fullQuantity(row));
+    },
+
     get deckItems() {
         return this.rows
-            .filter((row) => this.selected.includes(row.rarity))
-            .map((row) => ({ images: row.images, quantity: this.quantity(row), name: row.name }))
+            .map((row) => ({ images: row.images, quantity: this.extra[row.id] ? this.fullQuantity(row) : this.filteredQuantity(row), name: row.name }))
             .filter((item) => item.quantity > 0);
     },
 

@@ -37,6 +37,26 @@
                 @endforeach
             </div>
         </fieldset>
+
+        <details class="mt-3 text-sm text-gray-700 dark:text-gray-200" x-show="leftOut.length > 0">
+            <summary class="cursor-pointer font-medium">Aggiungi singole carte (<span x-text="leftOut.length"></span> fuori dai filtri)</summary>
+            <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                Spuntando una carta entrano tutte le copie che non possiedi, anche se un filtro la esclude.
+            </p>
+            <ul class="mt-2 max-h-80 divide-y divide-gray-200 overflow-y-auto dark:divide-gray-700">
+                <template x-for="row in leftOut" :key="row.id">
+                    <li>
+                        <label class="flex items-center gap-3 py-1">
+                            <input type="checkbox" x-model="extra[row.id]" class="{{ $checkbox }}">
+                            <span class="min-w-0 flex-1"
+                                x-text="`${fullQuantity(row)} × ${row.name}${row.title ? ' - ' + row.title : ''}`"></span>
+                            <span class="shrink-0 text-xs text-gray-500 dark:text-gray-400"
+                                x-text="`${row.expansion} ${row.number} · ${row.rarity}`"></span>
+                        </label>
+                    </li>
+                </template>
+            </ul>
+        </details>
     @else
         <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">Non ti manca nessuna carta di questo mazzo: puoi comunque stampare segnalini e token.</p>
     @endif
