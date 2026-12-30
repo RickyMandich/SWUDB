@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\CardPriceController;
 use App\Http\Controllers\Admin\ExpansionController;
 use App\Http\Controllers\Admin\SystemErrorController;
 use App\Http\Controllers\Admin\UserManagementController;
@@ -86,6 +87,17 @@ Route::middleware(['auth', 'verified', 'permission:expansions.manage'])
         Route::put('/espansioni/{expansion}', 'update')->name('expansions.update');
     });
 
+Route::middleware(['auth', 'verified', 'permission:cards.manage'])
+    ->prefix('admin/prezzi')
+    ->name('admin.prices.')
+    ->controller(CardPriceController::class)
+    ->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/aggiorna', 'refresh')->name('refresh');
+        Route::put('/espansioni/{expansionId}', 'updateExpansion')->whereNumber('expansionId')->name('expansion');
+        Route::put('/{price}', 'update')->whereNumber('price')->name('update');
+    });
+
 Route::get('/carte', [CardController::class, 'index'])->name('cards.index');
 // Pagine legali (piano 44), pubbliche: le linka il footer
 Route::get('/privacy', [LegalController::class, 'privacy'])->name('legal.privacy');
@@ -142,6 +154,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/token', [CustomTokenController::class, 'store'])->middleware('throttle:20,1')->name('tokens.store');
     Route::delete('/token/{token}', [CustomTokenController::class, 'destroy'])->name('tokens.destroy');
     Route::get('/collezione/set', [CollectionController::class, 'sets'])->name('collection.sets');
+    Route::get('/collezione/valore', [CollectionController::class, 'value'])->name('collection.value');
     Route::get('/desideri', [WishlistController::class, 'index'])->name('wishlist.index');
     Route::patch('/desideri', [WishlistController::class, 'adjust'])->name('wishlist.adjust');
     Route::post('/desideri/mazzo', [WishlistController::class, 'fromDeck'])->name('wishlist.from-deck');

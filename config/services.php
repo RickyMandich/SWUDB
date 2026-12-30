@@ -49,4 +49,10 @@ return [
         'variant_images' => env('SWU_VARIANT_IMAGES', true),
     ],
 
+    // file pubblici di Cardmarket, gioco 21 = Star Wars Unlimited; aggiornati una volta al giorno
+    'cardmarket' => [
+        'products_url' => env('CARDMARKET_PRODUCTS_URL', 'https://downloads.s3.cardmarket.com/productCatalog/productList/products_singles_21.json'),
+        'price_guide_url' => env('CARDMARKET_PRICE_GUIDE_URL', 'https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_21.json'),
+    ],
+
 ];

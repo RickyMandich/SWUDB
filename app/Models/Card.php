@@ -181,4 +181,10 @@ class Card extends Model
     {
         return $this->original_card_id !== null;
     }
+
+    /** Prezzo Cardmarket di questa stampa / Cardmarket price of this printing */
+    public function price()
+    {
+        return $this->hasOne(CardPrice::class, 'card_id')->where('source', CardPrice::SOURCE);
+    }
 }

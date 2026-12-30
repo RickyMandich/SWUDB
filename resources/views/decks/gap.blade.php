@@ -107,6 +107,33 @@
                 @endforeach
             </dl>
 
+            {{-- Quanto costa (piano 54) --}}
+            @if ($prices !== [])
+                <div class="rounded-lg border border-indigo-300 bg-white p-4 dark:border-indigo-700 dark:bg-gray-800">
+                    <dl class="grid gap-3 sm:grid-cols-3">
+                        <div>
+                            <dt class="text-xs text-gray-500 dark:text-gray-400">Costo delle mancanti</dt>
+                            <dd class="text-2xl font-semibold text-gray-800 dark:text-gray-100">{{ \App\Models\CardPrice::format($costs['missing']['total']) }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs text-gray-500 dark:text-gray-400">Comprando anche quelle impegnate altrove</dt>
+                            <dd class="text-2xl font-semibold text-gray-800 dark:text-gray-100">{{ \App\Models\CardPrice::format($costs['missing']['total'] + $costs['reserved']['total']) }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs text-gray-500 dark:text-gray-400">Valore di tutto il mazzo</dt>
+                            <dd class="text-2xl font-semibold text-gray-800 dark:text-gray-100">{{ \App\Models\CardPrice::format($costs['needed']['total']) }}</dd>
+                        </div>
+                    </dl>
+                    @if ($costs['missing']['unpriced'] + $costs['reserved']['unpriced'] > 0)
+                        <p class="mt-2 text-sm text-amber-700 dark:text-amber-400">
+                            Totali parziali: senza prezzo {{ $costs['missing']['unpriced'] }} copie mancanti e {{ $costs['reserved']['unpriced'] }} impegnate altrove.
+                        </p>
+                    @endif
+                    <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">Per ogni carta si conta la versione che costa meno.</p>
+                    <x-price-source class="mt-1" />
+                </div>
+            @endif
+
             {{-- Un pulsante per persona: restituisce tutte le sue carte prestate per questo mazzo --}}
             @if ($deckLenders->isNotEmpty())
                 <div class="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
@@ -170,6 +197,7 @@
                             Scarica .txt
                         </button>
                         <span class="text-xs text-gray-500 dark:text-gray-400" x-text="`${items.length} carte · ${total} copie`"></span>
+                        <span class="text-xs font-semibold text-gray-700 dark:text-gray-200" x-show="cost" x-text="cost"></span>
                         <span class="text-xs text-green-700 dark:text-green-400" x-text="note" role="status"></span>
                     </div>
                 @endif
@@ -181,11 +209,18 @@
             {{-- Ordine delle carte, sia in pagina sia nella lista da copiare --}}
             <x-card-order-toggle :order="$order" />
 
+            @if ($prices !== [])
+                <a href="{{ request()->fullUrlWithQuery(['prezzo' => $byPrice ? null : 1]) }}" @if ($byPrice) aria-current="true" @endif
+                    class="inline-block rounded-md border border-gray-200 px-3 py-1.5 text-xs font-medium dark:border-gray-700 {{ $byPrice ? 'bg-indigo-600 text-white' : 'bg-white text-gray-700 dark:bg-gray-800 dark:text-gray-200' }}">
+                    Più care prima
+                </a>
+            @endif
+
             {{-- Toggle mancanti / presenti / tutte: tre link GET, la scelta resta nell'URL --}}
             <nav aria-label="Modalità"
                 class="inline-flex overflow-hidden rounded-md border border-gray-200 dark:border-gray-700">
                 @foreach ($tabs as $key => $label)
-                    <a href="{{ route('decks.gap', ['username' => $deck->user->name, 'deckname' => $deck->name, 'version' => $deck->version, 'mostra' => $key]) }}"
+                    <a href="{{ route('decks.gap', ['username' => $deck->user->name, 'deckname' => $deck->name, 'version' => $deck->version, 'mostra' => $key, 'prezzo' => $byPrice ? 1 : null]) }}"
                         @if ($mode === $key) aria-current="page" @endif
                         class="px-4 py-2 text-sm font-medium transition-colors {{ $mode === $key ? 'bg-indigo-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700' }} {{ $loop->first ? '' : 'border-l border-gray-200 dark:border-gray-700' }}">
                         {{ $label }}
@@ -255,6 +290,23 @@
                                             @endif
                                         </span>
                                     @endif
+                                    @if ($prices !== [])
+                                        <x-slot:price>
+                                            @if (isset($prices[$card->id]))
+                                                @php($offer = $prices[$card->id])
+                                                {{ \App\Models\CardPrice::format($offer['price']) }} l'una
+                                                @if ($offer['variant'])
+                                                    · <a class="underline" href="{{ route('cards.show', [$offer['expansion'], $offer['number']]) }}">{{ $offer['variant'] }} {{ $offer['expansion'] }} {{ $offer['number'] }}</a>
+                                                @endif
+                                                @if ($offer['guess'])
+                                                    · <span title="Abbinamento Cardmarket dedotto, non ancora controllato">dedotto</span>
+                                                @endif
+                                                · <strong class="text-sm text-gray-800 dark:text-gray-100">{{ \App\Models\CardPrice::format($offer['price'] * $quantities[$section['key']][$card->id]) }}</strong>
+                                            @else
+                                                senza prezzo
+                                            @endif
+                                        </x-slot:price>
+                                    @endif
                                     @if ($hasActions)
                                         <x-slot:actions>
                                             {{-- in quali altri mazzi assemblati si trova la carta --}}
@@ -322,6 +374,15 @@
 
                 get total() {
                     return this.items.reduce((sum, item) => sum + item.quantity, 0);
+                },
+
+                // costo stimato delle righe in elenco (piano 54)
+                get cost() {
+                    const priced = this.items.filter((item) => item.row.price !== null);
+                    if (priced.length === 0) return '';
+                    const sum = priced.reduce((total, item) => total + item.row.price * item.quantity, 0);
+                    const without = this.items.length - priced.length;
+                    return `costo stimato ${new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(sum)}` + (without ? ` (${without} carte senza prezzo)` : '');
                 },
 
                 get text() {

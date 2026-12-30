@@ -2,22 +2,23 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\DeckFormat;
 use App\Enums\CardOrder;
+use App\Enums\DeckFormat;
 use App\Models\Card;
 use App\Models\CardLoan;
 use App\Models\Deck;
 use App\Models\Tag;
 use App\Models\User;
+use App\Services\Cardmarket\PriceBook;
 use App\Services\CardSearch;
 use App\Services\CardThumbnails;
-use App\Services\DeckExporter;
-use App\Services\DeckImporter;
 use App\Services\DeckComparer;
+use App\Services\DeckExporter;
 use App\Services\DeckGapCalculator;
-use App\Services\ProxySheet;
-use App\Services\DrawProbability;
+use App\Services\DeckImporter;
 use App\Services\DeckValidation\DeckFormatValidatorFactory;
+use App\Services\DrawProbability;
+use App\Services\ProxySheet;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -298,7 +299,15 @@ class DeckController extends Controller
         $order = CardOrder::fromRequest(request());
         $order->applyToDeck($deck);
 
-        return view('decks.show', compact('deck', 'validationErrors', 'isLatest', 'order') + $stats);
+        // prezzi (piano 54): versione meno cara di ogni carta, sideboard compresa
+        $quantities = [];
+        foreach ($deck->cards->concat($deck->sideboard) as $card) {
+            $quantities[$card->id] = ($quantities[$card->id] ?? 0) + (int) $card->pivot->quantity;
+        }
+        $prices = (new PriceBook)->cheapest(array_keys($quantities));
+        $deckCost = PriceBook::total($quantities, $prices);
+
+        return view('decks.show', compact('deck', 'validationErrors', 'isLatest', 'order', 'prices', 'deckCost') + $stats);
     }
 
     /**
@@ -737,6 +746,20 @@ class DeckController extends Controller
         $order = CardOrder::fromRequest($request);
         $cards = $order->sort($cards)->keyBy('id');
 
+        // prezzi (piano 54): per ogni carta la versione che costa meno, perché in mazzo vale qualunque versione
+        $exportIds = collect(['missing', 'reservedElsewhere', 'loaned'])->flatMap(fn ($key) => array_keys($gap[$key]))->unique()->values();
+        $prices = (new PriceBook)->cheapest($cards->keys()->merge($exportIds));
+        $costs = [
+            'missing' => PriceBook::total($gap['missing'], $prices),
+            'reserved' => PriceBook::total($gap['reservedElsewhere'], $prices),
+            'needed' => PriceBook::total($gap['needed'], $prices),
+        ];
+        $byPrice = $request->boolean('prezzo');
+        if ($byPrice) {
+            // prima le più care; a parità (e senza prezzo, in fondo) resta l'ordine scelto
+            $cards = $cards->sortByDesc(fn (Card $card) => $prices[$card->id]['price'] ?? -1);
+        }
+
         // varianti acquistabili di ogni carta mostrata (menu del pulsante "Comprata"), per carta originale
         $variants = Card::whereIn('original_card_id', $cards->keys())->orderBy('expansion')->orderBy('variant_type')->get()->groupBy('original_card_id');
 
@@ -752,7 +775,6 @@ class DeckController extends Controller
         $otherDecks = $gap['otherDecks'];
 
         // lista da copiare/scaricare: le copie mancanti del tutto e quelle impegnate altrove contano entrambe come mancanti (anche se c'è una proxy, che dalla pagina si può escludere); i prestiti si aggiungono con la casella
-        $exportIds = collect(['missing', 'reservedElsewhere', 'loaned'])->flatMap(fn ($key) => array_keys($gap[$key]))->unique()->values();
         $exportCards = $order->sort(Card::with('expansionModel')->whereIn('id', $exportIds)->get());
         // cifre del numero più alto di ogni espansione: i numeri si riempiono di zeri fino a quella lunghezza (DB::table, per non applicare l'ordinamento di default di CardBuilder a una query con GROUP BY)
         $maxNumbers = DB::table('cards')->whereNull('original_card_id')->whereIn('expansion', $exportCards->pluck('expansion')->unique()->values())
@@ -768,6 +790,7 @@ class DeckController extends Controller
             'reserved' => $gap['reservedElsewhere'][$card->id] ?? 0, // già compresa in `missing`
             'proxy' => $gap['proxy'][$card->id] ?? 0,
             'loaned' => $gap['loaned'][$card->id] ?? 0,
+            'price' => $prices[$card->id]['price'] ?? null,
             // immagini per il PDF delle proxy (piano 53): il retro c'è solo per le carte a due facce
             'images' => collect([$card->front_art_path, $card->back_art_path])->filter()
                 ->map(fn ($path) => asset('storage/'.$path))->values()->all(),
@@ -780,6 +803,6 @@ class DeckController extends Controller
 
         $printTokens = $proxySheet->tokens($user);
 
-        return view('decks.gap', compact('printTokens', 'order', 'wishes', 'deck', 'mode', 'quantities', 'cards', 'summary', 'variants', 'loanLines', 'lenderNames', 'deckLenders', 'breakdown', 'otherDecks', 'exportRows', 'rarities'));
+        return view('decks.gap', compact('printTokens', 'order', 'wishes', 'deck', 'mode', 'quantities', 'cards', 'summary', 'variants', 'loanLines', 'lenderNames', 'deckLenders', 'breakdown', 'otherDecks', 'exportRows', 'rarities', 'prices', 'costs', 'byPrice'));
     }
 }

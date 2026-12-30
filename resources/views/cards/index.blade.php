@@ -22,6 +22,7 @@
     </div>
 
     <div class="mx-auto max-w-7xl px-4 py-6">
+        <x-price-source class="mb-3" />
         {{ $cards->links() }}
     </div>
 </x-app-layout>

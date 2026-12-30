@@ -86,6 +86,13 @@
                         {{ $card->rarity }}
                     </span>
                 </div>
+
+                {{-- Prezzo, solo nelle pagine che lo caricano --}}
+                @if ($card->relationLoaded('price') && $card->price?->avg7 !== null)
+                    <div class="mt-1 text-center text-sm text-gray-600 dark:text-gray-400" title="Media vendite 7 giorni Cardmarket{{ $card->price->match_status === 'guess' ? ', abbinamento dedotto' : '' }}">
+                        {{ \App\Models\CardPrice::format($card->price->avg7) }}
+                    </div>
+                @endif
             </div>
         </div>
     </a>
