@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\UserManagementController;
 use App\Http\Controllers\CardController;
 use App\Http\Controllers\CardLoanController;
 use App\Http\Controllers\CollectionController;
+use App\Http\Controllers\CustomTokenController;
 use App\Http\Controllers\DeckController;
 use App\Http\Controllers\DeckImportController;
 use App\Http\Controllers\LegalController;
@@ -137,6 +138,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::patch('/collezione', [CollectionController::class, 'update'])->name('collection.update');
     Route::post('/collezione/aggiungi', [CollectionController::class, 'add'])->name('collection.add');
     Route::patch('/proxy', [ProxyController::class, 'adjust'])->name('proxy.adjust');
+    Route::get('/token', [CustomTokenController::class, 'index'])->name('tokens.index');
+    Route::post('/token', [CustomTokenController::class, 'store'])->middleware('throttle:20,1')->name('tokens.store');
+    Route::delete('/token/{token}', [CustomTokenController::class, 'destroy'])->name('tokens.destroy');
     Route::get('/collezione/set', [CollectionController::class, 'sets'])->name('collection.sets');
     Route::get('/desideri', [WishlistController::class, 'index'])->name('wishlist.index');
     Route::patch('/desideri', [WishlistController::class, 'adjust'])->name('wishlist.adjust');

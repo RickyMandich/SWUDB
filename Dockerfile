@@ -70,6 +70,9 @@ RUN apk add --no-cache \
     && docker-php-ext-configure gd --with-jpeg --with-webp \
     && docker-php-ext-install pdo_mysql mbstring bcmath xml gd zip pcntl
 
+# upload dei token personali (piano 53): il default di PHP (2 MB) è poco per una foto; nginx accetta già 20 MB
+RUN printf 'upload_max_filesize=8M\npost_max_size=10M\n' > /usr/local/etc/php/conf.d/uploads.ini
+
 WORKDIR /var/www/html
 
 COPY --from=composer-builder /app /var/www/html

@@ -37,6 +37,7 @@ e si spunta il suo file in `todo/` (lo stato va segnato anche nell'indice di `to
 | 16 | [`implementationPlan-V-16-menuEPaginaMazzi.md`](implementationPlan-V-16-menuEPaginaMazzi.md) | Menu con Mazzi e Collezione, pulsanti nella lista mazzi, visuale da telefono | ✅ completato (2026-12-10) |
 | 17 | [`implementationPlan-V-17-botRicercaAlbum.md`](implementationPlan-V-17-botRicercaAlbum.md) | `/search` del bot ad album con pulsanti di pagina, test del webhook | ✅ completato (2026-12-11) |
 | 18 | [`implementationPlan-V-18-testEVerifiche.md`](implementationPlan-V-18-testEVerifiche.md) | Test mancanti e verifiche rimaste | ✅ completato (2026-12-11) |
+| 53 | [`implementationPlan-V-53-stampaProxy.md`](implementationPlan-V-53-stampaProxy.md) | PDF delle proxy dalla pagina delle carte del mazzo, segnalini e token personali (i piani 19–52 sono elencati in `todo.md`) | codice fatto il 2026-12-30, da verificare dopo il deploy |
 
 ### Piani trasversali (non numerati)
 | File | Contenuto | Stato |

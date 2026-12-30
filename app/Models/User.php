@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Storage;
 use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable implements MustVerifyEmail
@@ -16,6 +17,12 @@ class User extends Authenticatable implements MustVerifyEmail
     use HasRoles;
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
+
+    protected static function booted(): void
+    {
+        // le righe le toglie la chiave esterna: i file dei token no, quindi si cancellano qui
+        static::deleted(fn (User $user) => Storage::disk('public')->deleteDirectory("tokens/{$user->id}"));
+    }
 
     /**
      * The attributes that are mass assignable.
@@ -98,5 +105,14 @@ class User extends Authenticatable implements MustVerifyEmail
     public function wishlistCards(): HasMany
     {
         return $this->hasMany(WishlistCard::class);
+    }
+
+    /**
+     * Token images uploaded by the user
+     * Immagini dei token caricate dall'utente
+     */
+    public function customTokens(): HasMany
+    {
+        return $this->hasMany(CustomToken::class);
     }
 }

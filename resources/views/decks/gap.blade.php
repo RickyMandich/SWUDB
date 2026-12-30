@@ -175,6 +175,9 @@
                 @endif
             </div>
 
+            {{-- PDF delle proxy da stampare, con i segnalini e i token personali (piano 53) --}}
+            @include('decks.partials.proxy-print', ['fileName' => (\Illuminate\Support\Str::slug($deck->name) ?: 'mazzo') . "-v{$deck->version}-proxy"])
+
             {{-- Ordine delle carte, sia in pagina sia nella lista da copiare --}}
             <x-card-order-toggle :order="$order" />
 

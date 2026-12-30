@@ -20,6 +20,7 @@
     },
     "dependencies": {
         "@alpinejs/collapse": "^3.17.4",
-        "@fontsource/figtree": "^5.3.1"
+        "@fontsource/figtree": "^5.3.1",
+        "pdf-lib": "^1.17.1"
     }
 }

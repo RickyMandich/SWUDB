@@ -59,6 +59,7 @@
 | 49 | [Mazzi aggiornabili da link](todo/49-mazziAggiornabili.md) | codice fatto, da verificare dopo il deploy |
 | 50 | [Sideboard nei mazzi](todo/50-sideboard.md) | codice fatto, da verificare dopo il deploy |
 | 52 | [Ordine per rotazione o espansione](todo/52-ordineRotazione.md) | codice fatto, da verificare dopo il deploy |
+| 53 | [PDF delle proxy e token personali](todo/53-stampaProxy.md) | codice fatto, da verificare dopo il deploy |
 | — | [Dark mode UI](todo/darkModeUi.md) | ✅ chiuso |
 
 ## Modifiche piccole (senza piano)
