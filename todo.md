@@ -59,9 +59,12 @@
 | 49 | [Mazzi aggiornabili da link](todo/49-mazziAggiornabili.md) | codice fatto, da verificare dopo il deploy |
 | 50 | [Sideboard nei mazzi](todo/50-sideboard.md) | codice fatto, da verificare dopo il deploy |
 | 52 | [Ordine per rotazione o espansione](todo/52-ordineRotazione.md) | codice fatto, da verificare dopo il deploy |
+| 53 | [PDF delle proxy e token personali](todo/53-stampaProxy.md) | codice fatto, da verificare dopo il deploy |
 | — | [Dark mode UI](todo/darkModeUi.md) | ✅ chiuso |
 
 ## Modifiche piccole (senza piano)
+- [x] Carte mancanti (2026-12-30): "Comprate tutte" per aggiungere in un colpo le copie in collezione; nel PDF proxy si sceglie il numero di copie di ogni carta fuori dai filtri
+- [x] PDF delle proxy (2026-12-30): di default solo Rara, Leggendaria e Speciale; "Aggiungi singole carte" per quelle fuori dai filtri
 - [x] Ordine delle liste di carte (2026-12-29): le relazioni del mazzo usano l'ordine di default; tolti i riordinamenti per costo e nome in pagina mazzo, sideboard, probabilità di pescata, export TXT/JSON e confronto; nell'editor aggiunta la `legal_date` dell'espansione come nel catalogo; test in `tests/Feature/Decks/DeckCardOrderTest.php`, README aggiornato
 - [ ] Da provare a mano dopo il deploy: pagina di un mazzo con carte di aspetti diversi, sideboard ed editor (aggiunta di una carta)
 - [x] Import mazzi (2026-12-24): col nome lasciato vuoto si usa quello del mazzo importato (con `(2)`, `(3)`... se già usato); test e README aggiornati

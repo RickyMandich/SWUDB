@@ -15,7 +15,7 @@
     <ul>
         <li><strong>Chi guarda il sito senza registrarsi:</strong> nessun dato personale richiesto. Come ogni server web, il nostro registra tecnicamente l'indirizzo IP, la data e l'ora e la pagina richiesta (log di accesso e di errore).</li>
         <li><strong>Chi si registra:</strong> nome (o nome utente), indirizzo email e password (conservata solo in forma cifrata, mai in chiaro).</li>
-        <li><strong>Contenuti inseriti dall'utente:</strong> mazzi, collezione, lista desideri, prestiti e proxy, con le preferenze del profilo (per esempio gli avvisi sulle nuove carte).</li>
+        <li><strong>Contenuti inseriti dall'utente:</strong> mazzi, collezione, lista desideri, prestiti, proxy e immagini dei token che carichi, con le preferenze del profilo (per esempio gli avvisi sulle nuove carte).</li>
         <li><strong>Cookie tecnici</strong> di sessione e di sicurezza: vedi la <a href="{{ route('legal.cookie') }}">Cookie policy</a>.</li>
     </ul>
 

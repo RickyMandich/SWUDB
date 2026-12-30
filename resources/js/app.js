@@ -10,8 +10,10 @@ import '@fontsource/figtree/latin-ext-600.css';
 
 import Alpine from 'alpinejs';
 import collapse from '@alpinejs/collapse';
+import proxyPrint from './proxy-print';
 
 Alpine.plugin(collapse);
+Alpine.data('proxyPrint', proxyPrint);
 
 window.Alpine = Alpine;
 

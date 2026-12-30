@@ -175,6 +175,9 @@
                 @endif
             </div>
 
+            {{-- PDF delle proxy da stampare, con i segnalini e i token personali (piano 53) --}}
+            @include('decks.partials.proxy-print', ['fileName' => (\Illuminate\Support\Str::slug($deck->name) ?: 'mazzo') . "-v{$deck->version}-proxy"])
+
             {{-- Ordine delle carte, sia in pagina sia nella lista da copiare --}}
             <x-card-order-toggle :order="$order" />
 
@@ -268,7 +271,8 @@
                                             @endif
                                             @if ($canBuy || $canProxy || $canLoan)
                                                 <x-gap-actions :card="$card" :variants="$variants[$card->id] ?? collect()"
-                                                    :buy="$canBuy" :proxy="$canProxy" :loan="$canLoan" />
+                                                    :buy="$canBuy" :proxy="$canProxy" :loan="$canLoan"
+                                                    :missing="($section['all'] ?? false) ? $shortfall : $quantities[$section['key']][$card->id]" />
                                             @endif
                                             @if ($showLines)
                                                 {{-- una riga per prestito di questo mazzo: nome di chi ha prestato, copie e "Restituita" (elimina la riga) --}}
@@ -390,7 +394,7 @@
             if (buy) {
                 gapRun(buy, "{{ route('collection.add') }}", 'POST', {
                     card_id: buy.dataset.card,
-                    quantity: 1
+                    quantity: parseInt(buy.dataset.quantity || '1', 10)
                 });
                 return;
             }

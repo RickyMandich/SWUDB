@@ -62,6 +62,10 @@
                                 {{ __('Profile') }}
                             </x-dropdown-link>
 
+                            <x-dropdown-link :href="route('tokens.index')">
+                                {{ __('I miei token') }}
+                            </x-dropdown-link>
+
                             <!-- Amministrazione: nel menu a tendina per non allargare la barra -->
                             @can('users.manage')
                                 <x-dropdown-link :href="route('admin.users.index')">
@@ -186,6 +190,9 @@
                 <div class="mt-3 space-y-1">
                     <x-responsive-nav-link :href="route('profile.edit')">
                         {{ __('Profile') }}
+                    </x-responsive-nav-link>
+                    <x-responsive-nav-link :href="route('tokens.index')" :active="request()->routeIs('tokens.*')">
+                        {{ __('I miei token') }}
                     </x-responsive-nav-link>
 
                     <!-- Authentication -->

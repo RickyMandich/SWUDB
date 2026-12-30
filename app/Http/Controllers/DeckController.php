@@ -15,6 +15,7 @@ use App\Services\DeckExporter;
 use App\Services\DeckImporter;
 use App\Services\DeckComparer;
 use App\Services\DeckGapCalculator;
+use App\Services\ProxySheet;
 use App\Services\DrawProbability;
 use App\Services\DeckValidation\DeckFormatValidatorFactory;
 use Illuminate\Http\JsonResponse;
@@ -693,7 +694,7 @@ class DeckController extends Controller
     /**
      * Carte mancanti / presenti / tutte del mazzo rispetto alla collezione di chi guarda (non del proprietario), con la lista da copiare o scaricare
      */
-    public function gap(Request $request, DeckGapCalculator $calculator, string $username, string $deckname, ?int $version = null): View
+    public function gap(Request $request, DeckGapCalculator $calculator, ProxySheet $proxySheet, string $username, string $deckname, ?int $version = null): View
     {
         $deck = $this->resolveDeck($username, $deckname, $version);
         Gate::authorize('view', $deck);
@@ -767,6 +768,9 @@ class DeckController extends Controller
             'reserved' => $gap['reservedElsewhere'][$card->id] ?? 0, // già compresa in `missing`
             'proxy' => $gap['proxy'][$card->id] ?? 0,
             'loaned' => $gap['loaned'][$card->id] ?? 0,
+            // immagini per il PDF delle proxy (piano 53): il retro c'è solo per le carte a due facce
+            'images' => collect([$card->front_art_path, $card->back_art_path])->filter()
+                ->map(fn ($path) => asset('storage/'.$path))->values()->all(),
         ])->values()->all();
         $rarities = collect(['Comune', 'Non Comune', 'Rara', 'Leggendaria', 'Speciale'])
             ->filter(fn ($rarity) => collect($exportRows)->contains('rarity', $rarity))->values()->all();
@@ -774,6 +778,8 @@ class DeckController extends Controller
         // copie già desiderate, mostrate nel riquadro "Aggiungi ai desideri"
         $wishes = $user->wishlistCards()->whereIn('card_id', $exportIds)->pluck('quantity', 'card_id');
 
-        return view('decks.gap', compact('order', 'wishes', 'deck', 'mode', 'quantities', 'cards', 'summary', 'variants', 'loanLines', 'lenderNames', 'deckLenders', 'breakdown', 'otherDecks', 'exportRows', 'rarities'));
+        $printTokens = $proxySheet->tokens($user);
+
+        return view('decks.gap', compact('printTokens', 'order', 'wishes', 'deck', 'mode', 'quantities', 'cards', 'summary', 'variants', 'loanLines', 'lenderNames', 'deckLenders', 'breakdown', 'otherDecks', 'exportRows', 'rarities'));
     }
 }
