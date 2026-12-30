@@ -18,7 +18,7 @@ class CardController extends Controller
     public function index(Request $request, CardSearch $search): View
     {
         $cards = $search
-            ->apply(Card::query()->with(['aspects', 'traits']), $request->only(CardSearch::FILTER_KEYS))
+            ->apply(Card::query()->with(['aspects', 'traits', 'price']), $request->only(CardSearch::FILTER_KEYS))
             ->paginate(24)
             ->withQueryString();
 
@@ -34,7 +34,7 @@ class CardController extends Controller
      */
     public function show(Request $request, string $expansion, int $number): View|RedirectResponse
     {
-        $query = Card::with(['aspects', 'traits', 'expansionModel', 'originalCard'])
+        $query = Card::with(['aspects', 'traits', 'expansionModel', 'originalCard', 'price'])
             ->where('expansion', $expansion)
             ->where('number', $number);
 
@@ -44,7 +44,7 @@ class CardController extends Controller
         // Mazzi e desideri sono sempre della carta base: i mazzi hanno solo originali.
         $base = $card->original_card_id !== null ? $card->originalCard : $card;
 
-        $base->load(['variants' => fn ($q) => $q->orderBy('variant_code')->orderBy('expansion')->orderBy('number')]);
+        $base->load(['variants' => fn ($q) => $q->orderBy('variant_code')->orderBy('expansion')->orderBy('number'), 'price', 'variants.price']);
         $versions = collect([$base])->merge($base->variants)->reject(fn (Card $version) => $version->id === $card->id)->values();
 
         // Mazzi che usano la carta: solo l'ultima versione e solo quelli che chi guarda può vedere (i mazzi hanno solo originali)
@@ -84,6 +84,7 @@ class CardController extends Controller
 
         // release_date = data di inserimento nel sito: stesso criterio del datepicker, di $dates e del link nella mail
         $cards = Card::where('release_date', '>=', $since)
+            ->with('price')
             ->orderBy('cards.release_date')
             ->orderByRaw('(SELECT e.legal_date FROM expansions e WHERE e.expansion = cards.expansion) DESC')
             ->orderBy('cards.expansion')

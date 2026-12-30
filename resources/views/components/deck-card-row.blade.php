@@ -1,5 +1,5 @@
 {{-- resources/views/components/deck-card-row.blade.php --}}
-{{-- Slot predefinito: badge a destra. Slot "actions" (facoltativo): riga di pulsanti a tutta larghezza sotto la carta --}}
+{{-- Slot predefinito: badge a destra. Slot "price" (facoltativo): riga del prezzo a tutta larghezza. Slot "actions" (facoltativo): riga di pulsanti a tutta larghezza sotto la carta --}}
 @props(['card', 'quantity'])
 <li
     {{ $attributes->merge(['class' => 'flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2 text-sm text-gray-800 dark:text-gray-100']) }}>
@@ -16,6 +16,9 @@
         <span class="w-10 text-right font-semibold">×{{ $quantity }}</span>
         {{ $slot }}
     </span>
+    @isset($price)
+        <div class="w-full text-right text-xs text-gray-500 dark:text-gray-400">{{ $price }}</div>
+    @endisset
     @isset($actions)
         <div class="w-full">{{ $actions }}</div>
     @endisset

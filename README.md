@@ -24,6 +24,7 @@ Sito: <https://unlimiteddb.mandich.dev> (host impostato da `SITE_HOST` nel `.env
 - Il nome utente è **unico** (è negli indirizzi dei mazzi): migration `2026_12_12_230000_add_unique_name_to_users_table` e regola `unique` in registrazione, profilo e gestione utenti. Se il database ha già doppioni la migration fallisce; per trovarli: `SELECT name, COUNT(*) FROM users GROUP BY name HAVING COUNT(*) > 1;`.
 - Pagina admin errori di sistema (`/admin/errori`): lista con filtro per stato, cambio stato singolo e bulk.
 - Pagina admin espansioni (`/admin/espansioni`, permesso `expansions.manage`): una riga con form inline per espansione per correggere `legal_date`, `rotation`, `group_main_expansion` e `confirmed`.
+- Prezzi Cardmarket (piano 54): importazione quotidiana, pagina admin `/admin/prezzi`, prezzi in catalogo, scheda carta, mazzi e carte mancanti, valore della collezione `/collezione/valore` (vedi "Prezzi Cardmarket").
 - Comando `cards:scan` + `ImportCardsFromSwuApiJob`, `ImportCardJob` e `DownloadCardImageJob` (import carte, espansioni, aspetti, tratti e immagini; job per pagina, per carta e per immagine sulla coda `scan`, carte invariate saltate, lock e mail con tetto), schedulato ogni lunedì 00:00 (vedi "Scansione carte").
 - Email `NewCardsEmail` e `AdminScanReportEmail`, con anteprima su `/render-mail/{type}`. Il template `emails/md-new-cards.blade.php` linka `cards.new-releases` (con `since` in formato `gg/mm/aaaa`) e `cards.show`, e regge anche una collezione vuota.
 - Logo (cornice personale + `public/icon-mine.svg`) e icone generati dal `Dockerfile` (vedi "Logo e icone del sito").
@@ -102,6 +103,8 @@ Sito: <https://unlimiteddb.mandich.dev> (host impostato da `SITE_HOST` nel `.env
 ```
 app/
   Console/Commands/ScanCards.php      comando `cards:scan` (mette in coda il job pagina dello scan)
+  Console/Commands/UpdateCardPrices.php comando `cards:prices` (prezzi Cardmarket)
+  Services/Cardmarket/                abbinamento e importazione dei prezzi (vedi "Prezzi Cardmarket")
   Enums/DeckFormat.php                formato del mazzo (premier, eternal, twin_suns)
   Policies/DeckPolicy.php             view/update/delete dei mazzi
   Notifications/UserInvitationNotification.php email di invito per gli utenti creati da un admin
@@ -210,6 +213,7 @@ sensibili). `bootstrap/app.php` carica `.env-overrides` **prima** del `.env`, qu
 | `LEGAL_CONTACT_EMAIL`, `LEGAL_CONTROLLER` | contatto e titolare del trattamento mostrati nelle pagine legali (`config/legal.php`, piano 44); il contatto va impostato in produzione |
 | `SWU_API_URL`, `SWU_PAGE_LIMIT`, `SWU_SORT` | endpoint, carte per pagina (default 34) e ordinamento (default `-set._order`) della scansione; valori di default già giusti, in `.env.example` commentati (`config/services.php`, chiavi `services.swu.*`) |
 | `SWU_VARIANT_IMAGES` | `true` (default) scarica anche le immagini delle varianti durante la fase varianti dell'import; `false` importa solo i dati (`config/services.php`, chiave `services.swu.variant_images`) |
+| `CARDMARKET_PRODUCTS_URL`, `CARDMARKET_PRICE_GUIDE_URL` | file pubblici di Cardmarket da cui si leggono prodotti e prezzi; i valori di default sono già giusti (`config/services.php`, chiavi `services.cardmarket.*`) |
 | `SITE_HOST` | solo produzione (`docker-compose.yml`): dominio del sito, letto dalla label Traefik `Host(...)`; obbligatoria nel `.env` della VM (senza, il compose non parte). `docker-compose.dev.yml` non la usa |
 | `FTP_SERVER`, `FTP_USERNAME`, `FTP_PASSWORD`, `FTP_PORT` | solo per gli script FTP in `bash/` |
 | `APP_VERSION_*` (in `.env-overrides`) | versione dell'app, gestita da `bash/all.sh` |
@@ -236,6 +240,8 @@ Migrazioni in `database/migrations`. Tabelle:
 - `proxy_cards` (piano 21): proxy dell'utente, una riga per utente e carta **originale** (`UNIQUE(user_id, card_id)`) con `quantity` (`unsignedSmallInteger`); la quantità 0 elimina la riga. Una proxy non ha varianti e sopravvive al mazzo.
 - `custom_tokens` (piano 53): immagini dei token caricate dagli utenti (`user_id` con cascade, `name`, `image_path` relativo al disk `public`).
 - `card_loans` (piano 22): copie che l'utente ha in prestito da altri giocatori, una riga per utente, **mazzo** (`deck_id`, FK con cascade: dal piano 23 un prestito copre solo il suo mazzo; nullo per i vecchi prestiti che nessun mazzo conteneva al momento della migration `2026_12_12_100000`, che non coprono nulla), carta **originale** e persona (`UNIQUE(user_id, deck_id, card_id, lender_name)`, `lender_name` fino a 100 caratteri, nome libero: chi presta non ha bisogno di un account) con `quantity`; non c'è né data né torneo, a fine torneo le righe si cancellano.
+- `card_prices` (piano 54): prezzo e abbinamento Cardmarket di ogni stampa (`UNIQUE(card_id, source)`): `name_en`, `product_id`, `finish` (`normal`/`foil`), `match_status` (`auto` certo, `guess` dedotto, `manual` scelto a mano, `unmatched`), `avg7`, `priced_at`. Sta a parte da `cards`: un prezzo non tocca mai la carta né `swu_hash`.
+- `cardmarket_products`: copia del catalogo Cardmarket con le ultime medie (`avg7`, `avg7_foil`), riscritta a ogni importazione. `cardmarket_expansions`: id espansione Cardmarket e nostri codici set che ne prendono i prodotti (`set_codes`, in ordine di priorità).
 - `system_errors`: `source`, `message`, `stack_trace`, `context` (json), `status` (`open`/`ignored`/`resolved`),
   `resolved_at` (valorizzato solo quando lo stato è `resolved`).
 - `jobs`, `failed_jobs`, `cache`, `sessions`: infrastruttura Laravel.
@@ -246,8 +252,9 @@ Migrazioni in `database/migrations`. Tabelle:
 Registrazione/login con Breeze, email da verificare. Permessi definiti in `PermissionSeeder`:
 `cards.import`, `cards.manage`, `decks.manage-any`, `collections.manage-any`, `users.manage`,
 `bot.notifications.receive`, `mails.test`, `system.manage-errors`, `log.viewer`, `expansions.manage`. Il ruolo `admin` li ha tutti.
+`cards.manage` protegge la gestione dei prezzi (`/admin/prezzi`).
 
-Oggi le rotte ne usano quattro (`users.manage`, `system.manage-errors`, `mails.test`, `expansions.manage`); `log.viewer` abilita il link al
+Oggi le rotte ne usano cinque (`users.manage`, `system.manage-errors`, `mails.test`, `expansions.manage`, `cards.manage`); `log.viewer` abilita il link al
 Log viewer nel menu utente; `decks.manage-any` è usato da `DeckPolicy` (tramite `Gate::authorize` nel `DeckController`); gli altri sono definiti in vista delle funzionalità future. Con Laravel 12 + spatie 6.x gli alias middleware `role`/`permission`/
 `role_or_permission` sono registrati a mano in `bootstrap/app.php`.
 
@@ -261,6 +268,8 @@ Log viewer nel menu utente; `decks.manage-any` è usato da `DeckPolicy` (tramite
 | `GET /carte/{expansion}/{number}` | pubblica | dettaglio di una stampa (vista `cards.show`; piano 43): l'indirizzo di una variante mostra la variante in primo piano (immagini, espansione e numero, artista, data), mentre mazzi che la usano e desideri restano della carta base; "Altre versioni" elenca come link la base ("Versione base") e le altre varianti |
 | `GET /nuove-uscite` | pubblica | carte inserite nel sito dalla data `since` (`gg/mm/aaaa`, su `release_date`), raggruppate per data (vista `cards.new-releases`) |
 | `GET /ristampe` | pubblica | carte presenti in più set, per set base (`set`, `solo_base`; vista `cards.reprints`) |
+| `GET /collezione/valore` | autenticati, email verificata | quanto vale la collezione, carte più costose, totali per espansione e rarità (`collection.value`, piano 54) |
+| `GET /admin/prezzi`, `POST /admin/prezzi/aggiorna`, `PUT /admin/prezzi/{prezzo}`, `PUT /admin/prezzi/espansioni/{id}` | permesso `cards.manage` | stato dell'importazione prezzi, correzione degli abbinamenti, set delle espansioni Cardmarket (`Admin\CardPriceController`) |
 | `GET /mazzi` | pubblica | lista dei mazzi pubblici più i propri (`decks.index`) |
 | `GET /mazzi/crea`, `POST /mazzi` | login + email verificata | creazione di un mazzo |
 | `GET /mazzi/importa`, `POST /mazzi/importa` | login + email verificata | import di un mazzo da file TXT/JSON o da URL https (`decks.import`, `decks.import.store`) |
@@ -346,6 +355,23 @@ Se cambia l'host del sito il webhook va riregistrato. Comandi: `/scan` (solo cha
 8. Pagine e carte non si accodano due volte (piani 15 e 42): la pagina 1 accoda le altre con `Cache::add` atomica (chiave `cards-import:{runId}:page-queued:{pagina}`) e ogni pagina conta come finita una volta sola (`page-done:{pagina}`), anche se la coda la riassegna mentre girava ancora. Il 2026-11-25 sulla VM una pagina ha impiegato 329 s, oltre il `retry_after` di 300: la coda l'ha riassegnata mentre girava ancora e da lì sono partite due catene in parallelo (circa 2000 errori `Duplicate entry`, dati comunque completi). Ora `$timeout` e `--timeout` sono 600 s, `DB_QUEUE_RETRY_AFTER` 720 e l'immagine include `pcntl`, senza il quale il timeout non veniva applicato.
 
 Lancio manuale: `docker compose -f docker-compose.dev.yml exec app php artisan cards:scan`.
+
+## Prezzi Cardmarket
+
+Il prezzo mostrato è l'**AVG7** (media delle vendite degli ultimi 7 giorni), senza storico, uno per stampa. Se Cardmarket non dà un valore resta l'ultimo valido.
+
+**Importazione** (`CardmarketPriceUpdater`): `routes/console.php` schedula `cards:prices` ogni giorno alle 05:00; lo stesso lavoro parte dal pulsante "Aggiorna adesso" (`UpdateCardPricesJob`, coda `default`). A mano: `php artisan cards:prices` (`--rematch` rifà tutti gli abbinamenti non manuali). **Dopo il primo deploy** lanciarlo una volta, altrimenti non compare nessun prezzo fino alle 05:00.
+
+1. scarica il catalogo prodotti e il price guide di Star Wars Unlimited (gioco 21, file pubblici); se sono vuoti o dimezzati non cambia niente e salva un `SystemError`
+2. per le carte nuove legge il nome inglese dall'API ufficiale (`locale=en`): l'import carte salva quelli italiani
+3. abbina le carte senza prodotto (`CardmarketMatcher`, PHP puro)
+4. copia le medie nelle righe di `card_prices`
+
+**Abbinamento.** Il catalogo Cardmarket ha solo nome inglese, id prodotto e id espansione (niente numero né variante). Si abbina per nome, dentro le espansioni compatibili col set (`cardmarket_expansions`), mettendo in fila i prodotti per id e le nostre carte per numero. `auto` se il candidato è uno solo, `guess` se è scelto per ordine, altrimenti la carta resta `unmatched`. I `guess` vanno controllati da `/admin/prezzi`; una scelta fatta lì (`manual`) non viene più toccata. Le foil (slug con `foil`, `showcase` o `serialized`) leggono la colonna foil. Un'espansione Cardmarket nuova compare in fondo alla pagina admin senza set: se nessun set è indicato l'abbinamento la deduce dai nomi (sempre `guess`).
+
+**Nelle pagine.** Catalogo, collezione e scheda carta mostrano il prezzo della stampa; mazzo e carte mancanti usano la **versione meno cara** di ogni carta (`PriceBook`); il valore della collezione conta ogni copia al prezzo della sua versione (`CollectionValue`). Il prezzo non distingue la lingua della carta.
+
+Da verificare: i termini d'uso di Cardmarket per ripubblicare i prezzi.
 
 ## Immagini delle carte
 

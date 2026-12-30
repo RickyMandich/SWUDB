@@ -3,9 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Card;
-use App\Models\WishlistCard;
 use App\Models\CollectionCard;
+use App\Models\WishlistCard;
 use App\Services\CardSearch;
+use App\Services\CollectionValue;
 use App\Services\SetCompletion;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -30,7 +31,7 @@ class CollectionController extends Controller
 
         // stessi filtri e stesse opzioni di /carte (CardController::index): il form <x-cards-filter> li vuole tutti
         $cards = $search
-            ->apply(Card::query()->with(['aspects', 'traits']), $request->only(CardSearch::FILTER_KEYS), includeVariants: $stato === 'tutte', baseCards: true)
+            ->apply(Card::query()->with(['aspects', 'traits', 'price']), $request->only(CardSearch::FILTER_KEYS), includeVariants: $stato === 'tutte', baseCards: true)
             ->when($stato === 'possedute', fn ($q) => $q->where(
                 fn ($q2) => $q2->whereHas('collectionCards', $ownedBy)->orWhereHas('variants.collectionCards', $ownedBy)
             ))
@@ -137,5 +138,14 @@ class CollectionController extends Controller
         });
 
         return response()->json(['status' => 'ok', 'card_id' => $validated['card_id'], 'quantity' => $total] + $this->wishPayload($wishLeft));
+    }
+
+    /**
+     * What the user's collection is worth, with the most expensive cards
+     * Quanto vale la collezione dell'utente, con le carte più costose
+     */
+    public function value(Request $request, CollectionValue $value): View
+    {
+        return view('collection.value', $value->for($request->user()));
     }
 }

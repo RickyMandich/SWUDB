@@ -4,6 +4,7 @@
             <h2 class="text-xl font-semibold leading-tight text-gray-800 dark:text-gray-200">La mia collezione</h2>
             <div class="flex flex-wrap items-center gap-2">
                 <a href="{{ route('wishlist.index') }}"><x-secondary-button type="button">Lista desideri</x-secondary-button></a>
+                <a href="{{ route('collection.value') }}"><x-secondary-button type="button">Quanto vale</x-secondary-button></a>
                 <a href="{{ route('collection.sets') }}"><x-secondary-button type="button">Completamento dei set</x-secondary-button></a>
             </div>
         </div>
@@ -63,6 +64,7 @@
     </div>
 
     <div class="mx-auto max-w-7xl px-4 py-6">
+        <x-price-source class="mb-3" />
         {{ $cards->links() }}
     </div>
 

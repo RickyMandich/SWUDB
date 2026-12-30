@@ -130,6 +130,18 @@
                                 </x-bladewind.description-list.item>
                             @endif
 
+                            @if ($card->price?->avg7 !== null)
+                                <x-bladewind.description-list.item label="Prezzo"
+                                    class="text-gray-800 dark:text-gray-200 bg-transparent">
+                                    <span class="font-semibold">{{ \App\Models\CardPrice::format($card->price->avg7) }}</span>
+                                    · <a class="underline" target="_blank" rel="noopener"
+                                        href="{{ \App\Models\CardPrice::productUrl($card->price->product_id) }}">vedi su Cardmarket</a>
+                                    @if ($card->price->match_status === 'guess')
+                                        <span class="block text-xs text-amber-700 dark:text-amber-400">Abbinamento dedotto: controlla che il prodotto sia questa versione.</span>
+                                    @endif
+                                </x-bladewind.description-list.item>
+                            @endif
+
                             @if ($card->release_date)
                                 <x-bladewind.description-list.item label="Data di Uscita"
                                     class="text-gray-800 dark:text-gray-200 bg-transparent">
@@ -138,6 +150,9 @@
                             @endif
 
                         </x-bladewind.description-list>
+                        @if ($card->price?->avg7 !== null)
+                            <x-price-source class="mt-2" />
+                        @endif
                     </x-bladewind.card>
 
                 </div>
@@ -257,6 +272,9 @@
                                             <span class="font-medium">{{ $version->id === $base->id ? 'Versione base' : ($version->variant_type ?? 'Variante') }}</span><br>
                                             <span
                                                 class="text-xs text-gray-500 dark:text-gray-400">{{ $version->expansion }}-{{ $version->number }}</span>
+                                            @if ($version->price?->avg7 !== null)
+                                                <br><span>{{ \App\Models\CardPrice::format($version->price->avg7) }}</span>
+                                            @endif
                                         </figcaption>
                                     </figure>
                                 </a>

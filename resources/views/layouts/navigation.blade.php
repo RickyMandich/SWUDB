@@ -77,6 +77,11 @@
                                     {{ __('Gestione errori') }}
                                 </x-dropdown-link>
                             @endcan
+                            @can('cards.manage')
+                                <x-dropdown-link :href="route('admin.prices.index')">
+                                    {{ __('Gestione prezzi') }}
+                                </x-dropdown-link>
+                            @endcan
                             @can('expansions.manage')
                                 <x-dropdown-link :href="route('admin.expansions.index')">
                                     {{ __('Gestione espansioni') }}
@@ -158,6 +163,11 @@
             @can('system.manage-errors')
                 <x-responsive-nav-link :href="route('admin.errors.index')" :active="request()->routeIs('admin.errors.*')">
                     {{ __('Gestione errori') }}
+                </x-responsive-nav-link>
+            @endcan
+            @can('cards.manage')
+                <x-responsive-nav-link :href="route('admin.prices.index')" :active="request()->routeIs('admin.prices.*')">
+                    {{ __('Gestione prezzi') }}
                 </x-responsive-nav-link>
             @endcan
             @can('expansions.manage')

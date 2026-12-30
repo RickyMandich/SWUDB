@@ -158,6 +158,15 @@
                         · sideboard {{ $sideboard->sum('pivot.quantity') }}
                     @endif
                 </p>
+                @if ($prices !== [])
+                    <p class="mt-1 text-sm text-gray-800 dark:text-gray-100">
+                        Costo stimato del mazzo: <strong>{{ \App\Models\CardPrice::format($deckCost['total']) }}</strong>
+                        @if ($deckCost['unpriced'] > 0)
+                            <span class="text-gray-500 dark:text-gray-400">({{ $deckCost['unpriced'] }} copie senza prezzo)</span>
+                        @endif
+                    </p>
+                    <x-price-source class="mt-1" />
+                @endif
             </x-bladewind.card>
 
             <x-card-order-toggle :order="$order" />
@@ -188,6 +197,11 @@
                                     @endif
                                     <span class="text-gray-500 dark:text-gray-400">costo {{ $card->cost }} ·
                                         ×{{ $card->pivot->quantity }}</span>
+                                    @if (isset($prices[$card->id]))
+                                        <span class="w-16 text-right text-gray-800 dark:text-gray-100" title="{{ \App\Models\CardPrice::format($prices[$card->id]['price']) }} a copia">
+                                            {{ \App\Models\CardPrice::format($prices[$card->id]['price'] * $card->pivot->quantity) }}
+                                        </span>
+                                    @endif
                                 </div>
                             </li>
                         @endforeach

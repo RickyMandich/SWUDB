@@ -32,7 +32,7 @@ class WishlistController extends Controller
 
         // la pagina mostra 24 carte per volta, per rotazione (default) o per espansione
         $order = CardOrder::fromRequest($request);
-        $cards = Card::with(['aspects', 'traits'])->whereIn('id', $wishes->keys())->orderByCardOrder($order)->paginate(self::PER_PAGE);
+        $cards = Card::with(['aspects', 'traits', 'price'])->whereIn('id', $wishes->keys())->orderByCardOrder($order)->paginate(self::PER_PAGE);
         if ($cards->isEmpty() && $cards->total() > 0) {
             return redirect()->route('wishlist.index', ['page' => $cards->lastPage()]); // tolta l'ultima carta dell'ultima pagina
         }
