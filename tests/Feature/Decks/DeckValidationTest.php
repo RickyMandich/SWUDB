@@ -8,7 +8,8 @@ use App\Models\User;
 use App\Services\DeckValidation\DeckFormatValidatorFactory;
 
 beforeEach(function () {
-    Expansion::create(['expansion' => 'SOR', 'rotation' => '2', 'confirmed' => true]);
+    Expansion::create(['expansion' => 'SOR', 'rotation' => '2', 'confirmed' => true,
+        'legal_date' => '2024-03-08', 'group_main_expansion' => 'SOR']);
 });
 
 /**
@@ -93,7 +94,8 @@ function makeCards(int $count): array
 }
 
 test('premier accepts only confirmed expansions of the last two rotations', function () {
-    Expansion::create(['expansion' => 'SHD', 'rotation' => '1', 'confirmed' => true]);
+    Expansion::create(['expansion' => 'SHD', 'rotation' => '1', 'confirmed' => true,
+        'legal_date' => '2024-01-01', 'group_main_expansion' => 'SHD']);
     Expansion::create(['expansion' => 'OLD', 'rotation' => '0', 'confirmed' => true]);
     Expansion::create(['expansion' => 'NEW', 'rotation' => '2', 'confirmed' => false]);
 
@@ -105,6 +107,23 @@ test('premier accepts only confirmed expansions of the last two rotations', func
     $errors = implode(' ', deckErrors($ok));
 
     expect($errors)->toContain('Vecchia')->toContain('Ignota')->toContain('fuori rotazione');
+});
+
+test('a new rotation drops the oldest one only when its first main set is out', function () {
+    $this->travelTo('2026-03-01');
+    Expansion::create(['expansion' => 'SHD', 'rotation' => '1', 'confirmed' => true,
+        'legal_date' => '2024-01-01', 'group_main_expansion' => 'SHD']);
+    Expansion::create(['expansion' => 'NXT', 'rotation' => '3', 'confirmed' => true,
+        'legal_date' => '2026-03-13', 'group_main_expansion' => 'NXT']);
+    // a promo already out does not start the rotation
+    // una promo già uscita non fa partire la rotazione
+    Expansion::create(['expansion' => 'PRM', 'rotation' => '3', 'confirmed' => true, 'legal_date' => '2026-01-01']);
+
+    expect(Expansion::validExpansions()->all())->toEqualCanonicalizing(['SOR', 'SHD', 'NXT', 'PRM']);
+
+    $this->travelTo('2026-03-13');
+
+    expect(Expansion::validExpansions()->all())->toEqualCanonicalizing(['SOR', 'NXT', 'PRM']);
 });
 
 test('eternal has no rotation', function () {
