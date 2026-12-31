@@ -56,15 +56,26 @@ class Expansion extends Model
         return $query->where('confirmed', true);
     }
 
+    /**
+     * Confirmed expansions legal in Premier: the last two started rotations plus any newer one. A rotation starts when
+     * its first main set (`group_main_expansion` = itself) is out, so previews of a new one do not drop the oldest
+     * Espansioni confermate legali in Premier: le ultime due rotazioni iniziate più le eventuali successive. Una
+     * rotazione inizia quando esce il suo primo set principale (`group_main_expansion` = sé stesso): le anteprime
+     * di una nuova non fanno uscire la più vecchia
+     */
     public static function validExpansions(): Collection
     {
-
-        $rotations = Expansion::query()
+        $started = Expansion::query()
+            ->whereColumn('group_main_expansion', 'expansion')
+            ->whereDate('legal_date', '<=', today())
             ->distinct()
             ->orderByDesc('rotation')
             ->limit(2)
             ->pluck('rotation');
 
-        return Expansion::confirmed()->whereIn('rotation', $rotations)->pluck('expansion');
+        return Expansion::confirmed()
+            // con meno di due rotazioni iniziate non c'è ancora niente da far uscire
+            ->when($started->count() === 2, fn ($query) => $query->where('rotation', '>=', $started->last()))
+            ->pluck('expansion');
     }
 }

@@ -27,10 +27,8 @@
                         <tr>
                             <td class="px-3 py-2 border-b dark:border-gray-700">{{ $expansion->expansion }}</td>
                             <td class="px-3 py-2 border-b dark:border-gray-700">
-                                <x-bladewind.datepicker name="legal_date_for_{{ $expansion->expansion }}"
-                                    required="false" fill_from_old="true" format="yyyy-mm-dd" week_starts="monday"
-                                    size="big" class="shadow-sm"
-                                    selected_value="{{ $expansion->legal_date->format('Y-m-d') }}" />
+                                <x-text-input type="date" name="legal_date" form="exp-{{ $expansion->expansion }}"
+                                    :value="$expansion->legal_date?->format('Y-m-d')" />
                             </td>
                             <td class="px-3 py-2 border-b dark:border-gray-700">
                                 <x-text-input type="text" name="rotation" form="exp-{{ $expansion->expansion }}"
