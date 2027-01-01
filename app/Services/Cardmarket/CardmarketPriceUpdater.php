@@ -21,16 +21,29 @@ class CardmarketPriceUpdater
     /** Ultimo esito, mostrato nella pagina admin / last outcome, shown in the admin page */
     public const STATUS_KEY = 'cardmarket:status';
 
+    /** Pagina dei nomi inglesi da cui ripartire se la lettura si interrompe / where to resume the names from */
+    public const NAMES_PAGE_KEY = 'cardmarket:names-page';
+
+    /** Le due liste di Cardmarket più le nostre carte stanno strette nei 128 MB di default */
+    private const MEMORY_LIMIT = '256M';
+
     public function __construct(private EnglishCardNames $englishNames, private CardmarketMatcher $matcher) {}
 
     /**
      * @param  bool  $rematch  rifà tutti gli abbinamenti non manuali / redo every non manual pairing
+     * @param  int|null  $namesSeconds  tempo massimo per leggere i nomi inglesi (null = senza limite); se non basta
+     *                                  l'esito ha `pending` e la prossima chiamata riprende da dove si è fermata
      * @return array<string, mixed> l'esito salvato
      */
-    public function update(bool $rematch = false): array
+    public function update(bool $rematch = false, ?int $namesSeconds = null): array
     {
+        $limit = ini_parse_quantity((string) ini_get('memory_limit'));
+        if ($limit > 0 && $limit < ini_parse_quantity(self::MEMORY_LIMIT)) {
+            ini_set('memory_limit', self::MEMORY_LIMIT);
+        }
+
         try {
-            $status = $this->run($rematch);
+            $status = $this->run($rematch, $namesSeconds);
         } catch (\Throwable $e) {
             SystemError::create([
                 'source' => self::class,
@@ -83,7 +96,7 @@ class CardmarketPriceUpdater
         $price->update(['product_id' => null, 'finish' => null, 'match_status' => CardPrice::UNMATCHED, 'avg7' => null, 'priced_at' => null]);
     }
 
-    private function run(bool $rematch): array
+    private function run(bool $rematch, ?int $namesSeconds): array
     {
         [$products, $guides, $priceDate] = $this->download();
 
@@ -91,14 +104,23 @@ class CardmarketPriceUpdater
 
         // un problema sull'API delle carte non deve fermare i prezzi delle carte già abbinate
         $warning = null;
+        $complete = false;
+        $pending = false;
         try {
-            $this->addMissingRows();
+            $complete = $this->addMissingRows($namesSeconds === null ? null : microtime(true) + $namesSeconds);
+            if (! $complete) {
+                $pending = true;
+                $warning = 'Lettura dei nomi inglesi in corso (pagina '.Cache::get(self::NAMES_PAGE_KEY).'): gli abbinamenti partono quando è finita.';
+            }
         } catch (\Throwable $e) {
             $warning = $e->getMessage();
             Log::warning('Prezzi Cardmarket: nomi inglesi non disponibili', ['error' => $warning]);
         }
 
-        $this->pair($rematch);
+        // con i nomi a metà i conteggi per nome sarebbero sbagliati, e un abbinamento dedotto poi resta
+        if ($complete) {
+            $this->pair($rematch);
+        }
         $priced = $this->refreshPrices($priceDate);
 
         $counts = CardPrice::where('source', CardPrice::SOURCE)->selectRaw('match_status, COUNT(*) as total')
@@ -111,6 +133,7 @@ class CardmarketPriceUpdater
             'priced' => $priced,
             'matches' => $counts,
             'error' => $warning,
+            'pending' => $pending,
         ];
     }
 
@@ -167,33 +190,72 @@ class CardmarketPriceUpdater
     }
 
     /**
-     * Creates the price row (with the English name) of the cards that don't have one. The English API is read only then.
-     * Crea la riga prezzo (col nome inglese) delle carte che non l'hanno. L'API in inglese si legge solo in quel caso.
+     * Creates the price row (with the English name) of the cards that don't have one, saving it page by page. The
+     * English API is read only then, and only until every card is found.
+     * Crea la riga prezzo (col nome inglese) delle carte che non l'hanno, salvando pagina per pagina. L'API in inglese
+     * si legge solo in quel caso, e solo finché non si sono trovate tutte le carte.
+     *
+     * @return bool false se il tempo è finito prima / false when time ran out
      */
-    private function addMissingRows(): void
+    private function addMissingRows(?float $deadline): bool
     {
         $missing = DB::table('cards')
             ->leftJoin('card_prices', fn ($join) => $join->on('card_prices.card_id', '=', 'cards.id')->where('card_prices.source', CardPrice::SOURCE))
             ->where(fn ($q) => $q->whereNull('card_prices.id')->orWhereNull('card_prices.name_en'))
-            ->get(['cards.id', 'cards.swu_id', 'cards.cid']);
+            ->get(['cards.id', 'cards.swu_id', 'cards.cid'])
+            ->keyBy('id');
 
         if ($missing->isEmpty()) {
-            return;
+            Cache::forget(self::NAMES_PAGE_KEY);
+
+            return true;
         }
 
-        $names = $this->englishNames->all();
+        $from = (int) Cache::get(self::NAMES_PAGE_KEY, 1);
+
+        foreach ($this->englishNames->pages($from) as $page => ['last' => $last, 'names' => $names]) {
+            $found = [];
+            foreach ($missing as $card) {
+                $name = $names['swu_id'][$card->swu_id] ?? $names['cid'][$card->cid] ?? null;
+                if ($name !== null) {
+                    $found[$card->id] = $name;
+                }
+            }
+            $this->saveNames($found);
+            $missing->forget(array_keys($found));
+
+            if ($missing->isEmpty() || $page >= $last) {
+                break;
+            }
+            Cache::forever(self::NAMES_PAGE_KEY, $page + 1);
+            if ($deadline !== null && microtime(true) >= $deadline) {
+                return false;
+            }
+        }
+
+        Cache::forget(self::NAMES_PAGE_KEY);
+        // '' = l'API non conosce la carta: non la si richiede ogni giorno. Solo dopo un giro intero dalla prima pagina
+        if ($from === 1) {
+            $this->saveNames($missing->map(fn () => '')->all());
+        }
+
+        return true;
+    }
+
+    /** @param  array<string, string>  $names  id carta => nome inglese */
+    private function saveNames(array $names): void
+    {
         $now = now();
 
-        foreach ($missing->chunk(500) as $chunk) {
-            // '' = l'API non conosce la carta: non la si richiede ogni giorno
-            DB::table('card_prices')->upsert($chunk->map(fn ($card) => [
-                'card_id' => $card->id,
+        foreach (array_chunk($names, 500, true) as $chunk) {
+            DB::table('card_prices')->upsert(array_map(fn ($id, string $name) => [
+                'card_id' => (string) $id,
                 'source' => CardPrice::SOURCE,
-                'name_en' => $names['swu_id'][$card->swu_id] ?? $names['cid'][$card->cid] ?? '',
+                'name_en' => $name,
                 'match_status' => CardPrice::UNMATCHED,
                 'created_at' => $now,
                 'updated_at' => $now,
-            ])->values()->all(), ['card_id', 'source'], ['name_en', 'updated_at']);
+            ], array_keys($chunk), $chunk), ['card_id', 'source'], ['name_en', 'updated_at']);
         }
     }
 

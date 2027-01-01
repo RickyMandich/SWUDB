@@ -8,6 +8,10 @@
 - [x] Prezzi nelle viste e pagina del valore della collezione
 - [x] Test e documentazione
 
+## Correzioni
+
+- [x] 2027-01-01: la prima importazione in produzione finiva la memoria leggendo i nomi inglesi; ora la lettura libera la memoria a ogni pagina ed è riprendibile
+
 ## Da fare dopo il deploy
 
 - [ ] Lanciare la prima importazione (`/admin/prezzi`, "Aggiorna adesso") e controllare che la VM riesca a scaricare i file
