@@ -3,14 +3,17 @@
 namespace App\Jobs;
 
 use App\Services\Cardmarket\CardmarketPriceUpdater;
-use Illuminate\Contracts\Queue\ShouldBeUnique;
+use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 
 /** Aggiornamento prezzi chiesto dalla pagina admin / price refresh asked from the admin page */
-class UpdateCardPricesJob implements ShouldBeUnique, ShouldQueue
+class UpdateCardPricesJob implements ShouldBeUniqueUntilProcessing, ShouldQueue
 {
     use Queueable;
+
+    // i nomi inglesi sono centinaia di pagine: oltre questo tempo il job salva e ne accoda un altro
+    public const NAMES_SECONDS = 360;
 
     public $tries = 1;
 
@@ -23,6 +26,10 @@ class UpdateCardPricesJob implements ShouldBeUnique, ShouldQueue
 
     public function handle(CardmarketPriceUpdater $updater): void
     {
-        $updater->update($this->rematch);
+        $status = $updater->update($this->rematch, self::NAMES_SECONDS);
+
+        if ($status['pending']) {
+            self::dispatch($this->rematch);
+        }
     }
 }

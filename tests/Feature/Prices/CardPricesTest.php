@@ -6,6 +6,7 @@ use App\Models\CollectionCard;
 use App\Models\SystemError;
 use App\Models\User;
 use App\Services\Cardmarket\CardmarketMatcher;
+use App\Services\Cardmarket\CardmarketPriceUpdater;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Http;
@@ -154,4 +155,39 @@ test('card pages and catalogue show the price', function () {
 
     $this->get(route('cards.show', [$card->expansion, $card->number]))->assertOk()->assertSee('€ 12,34')->assertSee('Cardmarket');
     $this->get(route('cards.index'))->assertOk()->assertSee('€ 12,34');
+});
+
+test('the english names are read page by page and a run out of time resumes', function () {
+    $first = makeCard(['swu_id' => 'a1']);
+    $second = makeCard(['swu_id' => 'a2']);
+    fakeCardmarket([[10, 'Luke'], [11, 'Leia']], [10 => [2.0], 11 => [7.0]], []);
+    $page = fn (string $id, string $title) => ['other' => ['totalPages' => 2, 'docs' => [['id' => $id, 'card' => ['title' => $title]]]]];
+    Http::swap(new Factory);
+    Http::fake([
+        '*products_singles*' => Http::response(['products' => [['idProduct' => 10, 'name' => 'Luke', 'idExpansion' => 5618], ['idProduct' => 11, 'name' => 'Leia', 'idExpansion' => 5618]]]),
+        '*price_guide*' => Http::response(['priceGuides' => [['idProduct' => 10, 'avg7' => 2.0], ['idProduct' => 11, 'avg7' => 7.0]]]),
+        '*page=1&*' => Http::response($page('a1', 'Luke')),
+        '*page=2&*' => Http::response($page('a2', 'Leia')),
+    ]);
+    $updater = app(CardmarketPriceUpdater::class);
+
+    // tempo zero: solo la prima pagina, e nessun abbinamento finché i nomi sono a metà
+    expect($updater->update(false, 0)['pending'])->toBeTrue()
+        ->and(priceOf($first->id)->name_en)->toBe('Luke')
+        ->and(priceOf($first->id)->product_id)->toBeNull()
+        ->and(priceOf($second->id))->toBeNull();
+
+    expect($updater->update(false, 0)['pending'])->toBeFalse()
+        ->and(priceOf($first->id)->avg7)->toBe(2.0)
+        ->and(priceOf($second->id)->avg7)->toBe(7.0);
+});
+
+test('the button job queues itself again while the names are incomplete', function () {
+    Queue::fake();
+    $updater = Mockery::mock(CardmarketPriceUpdater::class);
+    $updater->shouldReceive('update')->once()->andReturn(['pending' => true]);
+
+    (new UpdateCardPricesJob(true))->handle($updater);
+
+    Queue::assertPushed(UpdateCardPricesJob::class, fn ($job) => $job->rematch);
 });

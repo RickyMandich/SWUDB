@@ -363,7 +363,7 @@ Il prezzo mostrato è l'**AVG7** (media delle vendite degli ultimi 7 giorni), se
 **Importazione** (`CardmarketPriceUpdater`): `routes/console.php` schedula `cards:prices` ogni giorno alle 05:00; lo stesso lavoro parte dal pulsante "Aggiorna adesso" (`UpdateCardPricesJob`, coda `default`). A mano: `php artisan cards:prices` (`--rematch` rifà tutti gli abbinamenti non manuali). **Dopo il primo deploy** lanciarlo una volta, altrimenti non compare nessun prezzo fino alle 05:00.
 
 1. scarica il catalogo prodotti e il price guide di Star Wars Unlimited (gioco 21, file pubblici); se sono vuoti o dimezzati non cambia niente e salva un `SystemError`
-2. per le carte nuove legge il nome inglese dall'API ufficiale (`locale=en`): l'import carte salva quelli italiani
+2. per le carte nuove legge il nome inglese dall'API ufficiale (`locale=en`): l'import carte salva quelli italiani. Sono centinaia di pagine (la prima volta richiede diversi minuti): i nomi si salvano pagina per pagina, il job del pulsante si ferma dopo 6 minuti e ne accoda un altro che riprende (`cardmarket:names-page` in cache), e finché mancano nomi non si abbina niente. Dopo ogni pagina serve `gc_collect_cycles()`: senza, le risposte HTTP restano in memoria fino a superare il limite di PHP
 3. abbina le carte senza prodotto (`CardmarketMatcher`, PHP puro)
 4. copia le medie nelle righe di `card_prices`
 

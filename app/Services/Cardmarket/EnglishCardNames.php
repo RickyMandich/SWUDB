@@ -12,44 +12,57 @@ use Illuminate\Support\Facades\Http;
 class EnglishCardNames
 {
     /**
-     * @return array{swu_id: array<string, string>, cid: array<string, string>} nome "Titolo, Sottotitolo" per identificativo
+     * One API page at a time: there are hundreds, so nothing is kept between them.
+     * Una pagina dell'API alla volta: sono centinaia, quindi tra una e l'altra non si tiene niente.
+     *
+     * @return \Generator<int, array{last: int, names: array{swu_id: array<string, string>, cid: array<string, string>}}>
+     *                                                                                                                    numero di pagina => ultima pagina e nomi "Titolo, Sottotitolo" per identificativo
      */
-    public function all(): array
+    public function pages(int $from = 1): \Generator
     {
-        $names = ['swu_id' => [], 'cid' => []];
-        $mapper = new SwuCardMapper;
-        $page = 1;
+        $page = max(1, $from);
 
         do {
-            $response = Http::timeout(60)->retry(3, 2000, throw: false)->get(config('services.swu.api_url'), [
-                'locale' => 'en',
-                'page' => $page,
-                'limit' => (int) config('services.swu.page_limit'),
-                'sort' => config('services.swu.sort'),
-                'filters[printingType]' => 'all',
-            ]);
+            [$names, $last] = $this->page($page);
+            // il client HTTP lascia cicli di riferimenti con dentro l'intera risposta: senza raccolta esplicita
+            // la memoria cresce a ogni pagina fino al limite di PHP
+            gc_collect_cycles();
 
-            $payload = $response->json() ?? [];
-            $groups = array_intersect_key($payload, array_flip(['leaders', 'bases', 'other']));
-            if ($response->failed() || $groups === []) {
-                throw new \RuntimeException("Nomi inglesi, pagina {$page}: risposta API non valida ({$response->status()})");
-            }
+            yield $page => ['last' => $last, 'names' => $names];
+        } while (++$page <= $last);
+    }
 
-            foreach ($groups as $group) {
-                foreach ($group['docs'] ?? [] as $doc) {
-                    $data = $mapper->map($doc);
-                    $name = trim((string) $data['name'].($data['title'] ? ', '.$data['title'] : ''));
-                    foreach (['swu_id', 'cid'] as $key) {
-                        if ($name !== '' && $data[$key]) {
-                            $names[$key][$data[$key]] = $name;
-                        }
+    /** @return array{0: array{swu_id: array<string, string>, cid: array<string, string>}, 1: int} */
+    private function page(int $page): array
+    {
+        $response = Http::timeout(60)->retry(3, 2000, throw: false)->get(config('services.swu.api_url'), [
+            'locale' => 'en',
+            'page' => $page,
+            'limit' => (int) config('services.swu.page_limit'),
+            'sort' => config('services.swu.sort'),
+            'filters[printingType]' => 'all',
+        ]);
+
+        $payload = $response->json() ?? [];
+        $groups = array_intersect_key($payload, array_flip(['leaders', 'bases', 'other']));
+        if ($response->failed() || $groups === []) {
+            throw new \RuntimeException("Nomi inglesi, pagina {$page}: risposta API non valida ({$response->status()})");
+        }
+
+        $mapper = new SwuCardMapper;
+        $names = ['swu_id' => [], 'cid' => []];
+        foreach ($groups as $group) {
+            foreach ($group['docs'] ?? [] as $doc) {
+                $data = $mapper->map($doc);
+                $name = trim((string) $data['name'].($data['title'] ? ', '.$data['title'] : ''));
+                foreach (['swu_id', 'cid'] as $key) {
+                    if ($name !== '' && $data[$key]) {
+                        $names[$key][$data[$key]] = $name;
                     }
                 }
             }
+        }
 
-            $lastPage = max(1, ...array_values(array_map(fn (array $group) => (int) ($group['totalPages'] ?? 0), $groups)));
-        } while (++$page <= $lastPage);
-
-        return $names;
+        return [$names, max(1, ...array_values(array_map(fn (array $group) => (int) ($group['totalPages'] ?? 0), $groups)))];
     }
 }
